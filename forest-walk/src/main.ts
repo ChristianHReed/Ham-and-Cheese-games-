@@ -235,6 +235,7 @@ function step(raw: number) {
   }
 
   center.copy(me.pos);
+  center.y -= me.jy || 0; // the ground under you: fireflies, sky and the sun's shadow box don't jump with you
   globalUniforms.uPlayerPos.value.copy(center);
   atmosphere.update(dt, center, renderer.getPixelRatio(), gH(), NEUTRAL_YAW);
   updateClock();
