@@ -105,7 +105,7 @@ about its world, small stand-ins answer for the forest:
 - `camera/follow.ts`: Tide Hollow's spring-follow camera (lean into sideways runs, settle lower when idle, and lower while running forward), kept out of trunks, bushes and hills.
 - `world/forest.ts` also knows the tops of rocks and logs (`solidTop`, `groundAt`), so you can stand on them.
 - `entities/fruit.ts`: Tide Hollow's fruit as berry bushes.
-- `entities/combat.ts`: strangers camp in the clearings. The bow works as in Tide Hollow, and `camera/follow.ts` carries its low over-the-shoulder camera.
+- `entities/combat.ts`: strangers camp in the clearings, steer round trunks and hop onto rocks and logs (`probe`, `detour`, `foeHop`). The bow works as in Tide Hollow, and `camera/follow.ts` carries its low over-the-shoulder camera.
 - `ui/menu.ts`: the ☰ menu. Restart clears this game's save (`fw.*` keys) and returns to the character maker.
 - Multiplayer, islands, houses, Thomas, chat, the map, photos and sound are stubbed out (`net/room.ts`, `audio/sound.ts` and the small files under `world/`, `town/`, `ui/`).
 

@@ -18,7 +18,7 @@ import { swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
 import { mulberry, hash, clamp, $ } from '../core/util';
 import { resolve, edge, hitTree } from './player';
 import { walkable, toSpawn } from '../world/grid';
-import { forest } from '../world/forest';
+import { forest, groundAt, solidTop, blocks, STEP } from '../world/forest';
 import { isSwim, groundY } from '../world/terrain';
 import { NET } from '../net/room';
 import { view } from '../camera/view';
@@ -56,7 +56,7 @@ const enCost=()=>TUNE.enCost*Math.max(.5,1-TUNE.dexCost*tr('dex')),regenX=()=>1+
 /* how strangers fight: a: one swing, c: a quick combo, d: hop away. They loop through a rhythm, then pick another */
 const RHYTHMS=['a d a a a','c d a','a a d c','d c a','a c','c a d a a'];
 
-export interface Foe{c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number};hp:number;st:'idle'|'alert'|'draw'|'fight'|'return'|'dead';
+export interface Foe{/* forest walk: feet height, mid-hop, how long it's been stuck */fy?:number;hop?:boolean;stuck?:number;c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number};hp:number;st:'idle'|'alert'|'draw'|'fight'|'return'|'dead';
  t:number;search?:number;sWho?:string|null;wait:number;tgt:{x:number;z:number}|null;sus:number;q:boolean;cd:number;stun:number;kb:{x:number;z:number};lost:number;side:number;bar:HTMLElement;glint:boolean;fl:number;plan:string[];chain:number;dodge:number;dcd:number;jy:number;vy:number;
  i:number;who:string|null;cols:string[];nx?:number;nz?:number;nyaw?:number;
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number}
@@ -90,7 +90,7 @@ export const hpFull=()=>(game.P.hp??hpMax())>=hpMax();
 function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
 function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
 function flash(k: string){let f=$('#cFlash');if(!f){f=document.createElement('div');f.id='cFlash';$('#app').appendChild(f)}f.className='';void f.offsetWidth;f.className=k}
-function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r,game.me&&p===game.me.pos&&game.me.fy!==undefined?game.me.fy:-Infinity);/* forest walk: you can be up on a rock */[x,z]=edge(x,z);p.x=x;p.z=z}
+function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42,feet?: number){if(feet===undefined)feet=game.me&&p===game.me.pos&&game.me.fy!==undefined?game.me.fy:-Infinity;let[x,z]=resolve(p.x+dx,p.z+dz,r,feet);/* forest walk: you (and strangers) can be up on a rock */[x,z]=edge(x,z);p.x=x;p.z=z}
 
 /* ---------- slash arcs: a pale crescent that flashes along the blade's path ---------- */
 const ARC_G=new THREE.RingGeometry(.5,1.5,24,1,-1.15,2.3);
@@ -373,7 +373,7 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
  else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],a[3]|0);c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}
  else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(TUNE.xpKill*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=TUNE.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)))}}/* XP only for whoever finished it */
- else if(k==='rs'){f.st='idle';f.block=0;f.hits=[];f.hp=TUNE.foeHP;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
+ else if(k==='rs'){f.fy=undefined;f.st='idle';f.block=0;f.hits=[];f.hp=TUNE.foeHP;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
 /** A message about the strangers from another player. */
 export function onFoeMsg(m: any){const host=isHost();
  if(m.e&&!host){const[k,i,a,by]=m.e,f=foes[i|0];if(f)applyEv(String(k),f,Array.isArray(a)?a:[],String(by||''))}
@@ -392,6 +392,17 @@ function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){co
 function foeStrike(f: Foe){const me=game.me;if(!me||!visible())return;const dx=me.pos.x-f.pos.x,dz=me.pos.z-f.pos.z,d=Math.hypot(dx,dz);
  if(d<2.6&&mySwinging()&&Math.abs(ang(Math.atan2(-dx,-dz)-me.yaw))<1.3){clash(f);return}/* both blades out at once: they meet */
  if(d<2.2&&Math.abs(ang(Math.atan2(dx,dz)-f.yaw))<1.2&&!(me.jy>.35)){const[a,b]=TUNE.foeDmg;hurtMe(a+Math.floor(Math.random()*(b-a+1)),dx/(d||1),dz/(d||1))}}
+
+/* ---------- getting around the forest (forest walk, hamilton): strangers hop onto rocks and logs and steer round trunks ---------- */
+/** What's in the way a step ahead along (mx,mz): nothing, something to hop up on (a rock or log not much higher
+    than its feet), or a wall (a trunk, or a boulder too tall). */
+function probe(f: Foe,mx: number,mz: number,look=.95): 0|1|2{if(!forest.solids)return 0;const x=f.pos.x+mx*look,z=f.pos.z+mz*look,fy=f.fy??f.pos.y;let r: 0|1|2=0;
+ forest.solids.query(x,z,2.5,(c: any)=>{if(r===2)return;const dx=x-c.x,dz=z-c.z,rr=c.r+.42;if(dx*dx+dz*dz>=rr*rr||!blocks(c,x,z,fy))return;
+  const top=solidTop(c,c.x,c.z);r=isFinite(top)&&top<=fy+1.3?1:2});return r}
+/** Steer round a wall: the nearest clear heading either side of the one it wants, leaning to its own side first. */
+function detour(f: Foe,mx: number,mz: number){const a0=Math.atan2(mx,mz);for(const k of[.5,1,1.5,2.1]){for(const sd of[f.side,-f.side]){const a=a0+k*sd,x=Math.sin(a),z=Math.cos(a);if(probe(f,x,z)!==2){if(sd!==f.side&&k>1)f.side=-f.side;return[x,z]}}}return[mx,mz]}
+/** A little hop up onto a rock or log (or over a log). */
+function foeHop(f: Foe){if(f.jy>0||f.vy>0)return;f.vy=7.2;f.jy=.001;f.c.air=0;f.c.jst='kick';f.hop=true}
 
 function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);return}const c=f.c;let mx=0,mz=0,sp=0;
  /* who it's looking at: the player it's fighting, else the nearest */
@@ -437,13 +448,20 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
     else if(step==='c'){f.chain=1+Math.floor(Math.random()*2);foeSwing(f,'ec1')}
     else{foeSwing(f,Math.random()<.5?'esw1':'esw2');f.cd=.35+Math.random()*.35}}}}
  /* move: steering, knock-back, and staying out of each other's way and yours */
+ if(sp>0&&(mx||mz)&&f.jy<=0&&f.dash<=0){const w=probe(f,mx,mz);if(w===1)foeHop(f);else if(w===2){[mx,mz]=detour(f,mx,mz)}
+  /* still stuck (a corner of trunks): try the other way, or hop */f.stuck=(Math.hypot(f.vel.x,f.vel.z)<sp*.25)?(f.stuck||0)+dt:0;if(f.stuck>.7){f.stuck=0;f.side=-f.side;if(probe(f,mx,mz)===1)foeHop(f)}}
  {const k=Math.min(1,dt*(sp>f.pers.spd*6?7:10));f.vel.x+=(mx*sp-f.vel.x)*k;f.vel.z+=(mz*sp-f.vel.z)*k}/* momentum: they lean into a run and skid out of it */
  let ox=f.vel.x*dt,oz=f.vel.z*dt;if(f.kb.x||f.kb.z){ox+=f.kb.x*dt;oz+=f.kb.z*dt;const k=Math.exp(-dt*9);f.kb.x*=k;f.kb.z*=k;if(Math.hypot(f.kb.x,f.kb.z)<.05)f.kb.x=f.kb.z=0}
  if(f.st!=='dead'){for(const o of foes){if(o===f||o.st==='dead')continue;const ex=f.pos.x-o.pos.x,ez=f.pos.z-o.pos.z,ed=Math.hypot(ex,ez);if(ed<.9&&ed>1e-3){ox+=ex/ed*(.9-ed)*.5;oz+=ez/ed*(.9-ed)*.5}}
   if(see&&d<.95&&d>1e-3&&!(game.me&&game.me.jy>.9)){ox-=dx/d*(.95-d);oz-=dz/d*(.95-d)}/* forest walk: a double jump sails clean over their heads */}
- if(f.dodge>0)f.dodge-=dt;if(f.dcd>0)f.dcd-=dt;if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}if(f.jy>0)ox=f.kb.x*dt,oz=f.kb.z*dt}/* in the air: no steering */
- const was=f.pos.clone();if(!isSwim(f.pos.x+ox,f.pos.z+oz))moveBy(f.pos,ox,oz,.42);
- const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=groundY(f.pos.x,f.pos.z)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
+ if(f.dodge>0)f.dodge-=dt;if(f.dcd>0)f.dcd-=dt;if((f.jy>0||f.vy>0)&&!f.hop)ox=f.kb.x*dt,oz=f.kb.z*dt;/* in the air: no steering (a hop keeps its run-up) */
+ if(f.fy===undefined)f.fy=groundY(f.pos.x,f.pos.z);
+ const was=f.pos.clone();if(!isSwim(f.pos.x+ox,f.pos.z+oz))moveBy(f.pos,ox,oz,.42,f.fy);
+ {/* up and down, like you: feet height is absolute so it can stand on rocks and logs */const air=f.jy>0||f.vy>0,g=groundAt(f.pos.x,f.pos.z,f.fy,Math.max(STEP,-(f.vy||0)*dt+.05));
+  if(air){f.vy-=26*dt;f.fy+=f.vy*dt;if(f.fy<=g){f.fy=g;f.vy=0;f.jy=0;c.air=-1;f.hop=false}else f.jy=Math.max(.001,f.fy-g)}
+  else if(g<f.fy-.35){f.vy=0;f.jy=f.fy-g;c.air=0;c.jst='kick';f.hop=true}/* off the edge */
+  else f.fy=g>f.fy?Math.min(g,f.fy+dt*6):g}
+ const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=f.fy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
 
 /* ---------- each frame ---------- */
 function barTick(){for(const f of foes){const show=f.st!=='dead'&&f.hp<TUNE.foeHP&&f.c.g.visible;/* only once you've landed a hit */if(!show){f.bar.classList.add('hide');continue}
