@@ -340,7 +340,8 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 html,body{background:#2c3a26}
 #c{position:absolute;inset:0;display:block;outline:none;touch-action:none;opacity:0;transition:opacity 1.6s ease}
 body.ready #c{opacity:1}
-#xhair{display:none!important}
+
+.menuCard .mnList{display:flex;flex-direction:column;gap:10px;margin-top:6px}.menuCard .mnList .btn{width:100%}
 #app::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(30,20,40,.28) 100%)}
 .nogl{position:fixed;inset:0;display:grid;place-items:center;color:#f2ead8;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
 </style>
@@ -352,7 +353,7 @@ body.ready #c{opacity:1}
 <div class="hide" id="hud"></div>
 <div aria-live="polite" id="turn"><div class="tphone"><svg fill="none" stroke="#3a2342" stroke-linejoin="round" stroke-width="5" viewbox="0 0 64 100"><rect fill="#fff7e8" height="92" rx="10" width="52" x="6" y="4"></rect><rect fill="#8fd8e2" height="66" rx="4" stroke-width="3" width="38" x="13" y="14"></rect><circle cx="32" cy="88" fill="#3a2342" r="3" stroke="none"></circle></svg></div><h2>Turn your phone sideways</h2><p>Tidehollow plays in landscape. Rotate your phone to jump back in!</p></div>
 <div class="hide" id="side">
-<button aria-label="Settings" class="round" id="bSettings" title="Settings"><svg fill="none" stroke="#3a2342" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 32 32"><path d="M13.6 3.5h4.8l.8 3.6 2.4 1.4 3.5-1.2 2.4 4.2-2.7 2.5v2.8l2.7 2.5-2.4 4.2-3.5-1.2-2.4 1.4-.8 3.6h-4.8l-.8-3.6-2.4-1.4-3.5 1.2-2.4-4.2 2.7-2.5v-2.8L4.5 11.7l2.4-4.2 3.5 1.2 2.4-1.4z" fill="#ffc93c"></path><circle cx="16" cy="16" fill="#fff7e8" r="4.2"></circle></svg></button>
+<button aria-label="Menu" class="round" id="bMenu" title="Menu"><svg fill="none" stroke="#3a2342" stroke-linecap="round" stroke-width="3.4" viewbox="0 0 32 32"><path d="M7 9.5h18M7 16h18M7 22.5h18"></path></svg></button>
 
 </div>
 <div aria-label="Island time" class="hide" id="clock"><div class="t"><span id="ckT"></span><small id="ckA"></small><span class="wn" id="ckWn"></span></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b><span class="ws" id="ckWs"></span></div></div>
@@ -433,6 +434,15 @@ body.ready #c{opacity:1}
 
 
 
+<div class="modal hide" id="mMenu"><div class="card menuCard"><button aria-label="Close" class="x" data-close="">×</button>
+<div id="mnMain"><h2>Menu</h2><div class="mnList">
+<button class="btn sun" id="mnPass" type="button">Passport and traits</button>
+<button class="btn alt" id="bSettings" type="button">Settings</button>
+<button class="btn" id="mnRestart" type="button">Restart</button>
+<button class="btn ghost" data-close="" type="button">Back to the forest</button></div></div>
+<div class="hide" id="mnSure"><h2>Start over?</h2><p class="muted" style="margin:0 0 12px">You go back to making your character. Your look, class, level, traits, health and everything you carry start fresh.</p>
+<div class="row2"><button class="btn ghost" id="mnKeep" type="button">Keep playing</button><button class="btn" id="mnGo" type="button">Restart</button></div></div>
+</div></div>
 <div class="modal hide" id="mSet"><div class="card"><button aria-label="Close" class="x" data-close="">×</button><h2>Settings</h2><label class="tgl"><span><b>Keep inventory open</b><small>On: your pockets stay open while you pick items. Off: they close once you pick one.</small></span><input id="setBag" type="checkbox"/><i></i></label><label class="rng"><span><b>Aim sensitivity</b><small>How fast the bow turns while you aim</small></span><input id="setAim" max="2.5" min="0.3" step="0.1" type="range"/><output id="setAimV"></output></label></div></div>
 
 </div>

@@ -19,7 +19,6 @@ import { mulberry, hash, clamp, $ } from '../core/util';
 import { resolve, edge, hitTree } from './player';
 import { walkable, toSpawn } from '../world/grid';
 import { forest } from '../world/forest';
-import { moveFrame } from './player';
 import { isSwim, groundY } from '../world/terrain';
 import { NET } from '../net/room';
 import { view } from '../camera/view';
@@ -217,31 +216,17 @@ function bowAction(){const me=game.me!;if(ME.aiming||tooTired()||ME.stun>0)retur
  ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5)view.aimYaw=me.yaw;xhair().classList.remove('on','hit');view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
 function fireBow(){const me=game.me;ME.aiming=false;if(!me)return;const u=Math.min(1,ME.bowT/TUNE.bowDraw);
  if(u<.25){me.c.rbow=undefined;NET.fx(12,22);return}/* let go before drawing: no shot */
- const tgt=aimPoint().p.clone();view.camShake=Math.max(view.camShake,.06);shoot(u,view.aimYaw,0,tgt)}
+ const tgt=aimPoint().p.clone();view.camShake=Math.max(view.camShake,.06);shoot(u,view.aimYaw,view.aimPitch,tgt)}
 /** Where the crosshair points: the first stranger along it (with a little help: a near miss counts), else the ground, else far off. */
 const AO=new THREE.Vector3(),AD=new THREE.Vector3(),AT=new THREE.Vector3(),AQ2=new THREE.Vector3();
-/* forest walk: the camera stays in its usual place, so the aim runs flat along the ground from your chest, the way the aim strip shows it */
-export const AIM_RANGE=20;
-function aimPoint(): {p:THREE.Vector3;f:Foe|null}{const me=game.me!;AO.set(me.pos.x,me.pos.y+1.2,me.pos.z);AD.set(Math.sin(view.aimYaw),0,Math.cos(view.aimYaw));let best: Foe|null=null,bt=AIM_RANGE;
- for(const f of foes){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,0,f.pos.z-AO.z);const t=AT.dot(AD);if(t<.5||t>bt)continue;const off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(off<.75||off/t<.05){bt=t;best=f}}
+function aimPoint(): {p:THREE.Vector3;f:Foe|null}{cam.getWorldPosition(AO);cam.getWorldDirection(AD);let best: Foe|null=null,bt=60;
+ for(const f of foes){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>bt)continue;const off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(off<.75||off/t<.05){bt=t;best=f}}
  if(best){AT.set(best.pos.x,best.pos.y+.95,best.pos.z);return{p:AT,f:best}}
  {/* aim assist (40%, hamilton): a shot close to a stranger is pulled 40% of the way onto it */let nb: Foe|null=null,na=.2,nt=0;
-  for(const f of foes){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,0,f.pos.z-AO.z);const t=AT.dot(AD);if(t<.5||t>AIM_RANGE)continue;const a=Math.sqrt(Math.max(0,AT.lengthSq()-t*t))/t;if(a<na){na=a;nb=f;nt=t}}
+  for(const f of foes){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>45)continue;const a=Math.sqrt(Math.max(0,AT.lengthSq()-t*t))/t;if(a<na){na=a;nb=f;nt=t}}
   if(nb){AT.copy(AO).addScaledVector(AD,nt).lerp(AQ2.set(nb.pos.x,nb.pos.y+.95,nb.pos.z),TUNE.aimAssist);return{p:AT,f:null}}}
- return{p:AT.copy(AO).addScaledVector(AD,AIM_RANGE),f:null}}
-/** The aim strip (hamilton: like a shooting lane on the ground, but simpler and calmer): a soft pale band from your feet
-    out to the bow's reach, warmer when it's on a stranger. */
-let strip: THREE.Mesh|null=null;
-function aimStrip(on: number,hit: Foe|null){const me=game.me!;
- if(!strip){const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);g.translate(0,0,.5);
-  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uA:{value:0},uC:{value:new THREE.Color('#fff4c2')}},
-   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'uniform float uA;uniform vec3 uC;varying vec2 vUv;void main(){float e=smoothstep(0.,.18,vUv.x)*smoothstep(1.,.82,vUv.x);float l=smoothstep(1.,.9,1.-vUv.y)*smoothstep(0.,.08,1.-vUv.y);gl_FragColor=vec4(uC,uA*e*l*(.55+.45*vUv.y));}'});
-  strip=new THREE.Mesh(g,m);strip.renderOrder=5;strip.frustumCulled=false;scene.add(strip)}
- const m=strip.material as THREE.ShaderMaterial;m.uniforms.uA.value=.62*on;strip.visible=on>.01;if(!strip.visible)return;
- m.uniforms.uC.value.set(hit?'#ffc36b':'#fff4c2');
- const len=hit?Math.max(1,Math.hypot(hit.pos.x-me.pos.x,hit.pos.z-me.pos.z)):AIM_RANGE;
- strip.position.set(me.pos.x,me.pos.y-me.jy+.08,me.pos.z);strip.rotation.y=view.aimYaw;strip.scale.set(.6,1,len)}
+ for(let t=2;t<45;t+=.5){AT.copy(AO).addScaledVector(AD,t);if(AT.y<groundY(AT.x,AT.z))return{p:AT,f:null}}
+ return{p:AT.copy(AO).addScaledVector(AD,45),f:null}}
 interface Arrow{g:THREE.Group;v:THREE.Vector3;t:number;mine:boolean;dmg:number;stuck:boolean;rolled:Set<number>}
 const arrows: Arrow[]=[];
 function shoot(u: number,yaw: number,pitch: number,tgt: THREE.Vector3|null){const me=game.me!;const cost=bowCost();ME.en-=cost;ME.enT=0;if(ME.en<cost){exhaust()}
@@ -270,16 +255,18 @@ function bowTick(dt: number){const me=game.me;if(!me)return;const c=me.c;
  if(ME.aiming&&(game.P.eq!=='bow'||ME.ko>0||c.swim||game.indoor)){ME.aiming=false;xhair().classList.add('hide');NET.fx(12,22)}
  if(ME.aiming){ME.bowT+=dt;c.bowU=Math.min(1,ME.bowT/TUNE.bowDraw);me.yaw=view.aimYaw;c.g.rotation.y=me.yaw}else if(c.heldK==='bow')c.bowU=Math.max(0,(c.bowU||0)-dt*5);
  view.aim=clamp(view.aim+(ME.aiming?dt/.22:-dt/.4),0,1);/* a quick, smooth draw in; eased back out */
- {const t=ME.aiming?aimPoint():null;aimStrip(view.aim,t&&t.f)}
-ME.lowOn=false;view.low=0;/* forest walk (hamilton): the camera keeps its usual view while you aim */
+ if(ME.aiming){ME.lowOn=true;const t=aimPoint();xhair().classList.toggle('on',!!t.f)}
+ else if(ME.lowOn&&Math.hypot(me.wx||0,me.wz||0)>1)ME.lowOn=false;/* once you walk off, the camera glides home */
+ if(game.indoor||ME.ko>0)ME.lowOn=false;
+ view.low=clamp(view.low+(ME.lowOn?dt/.3:-dt/3),0,1);/* up to the shoulder in 0.3 s; home again over 3 s (hamilton) */
+ const xh=xhair();xh.classList.toggle('hide',!(ME.aiming||view.aim>.35));
  if(!ME.aiming)view.aimPitch+=(0-view.aimPitch)*Math.min(1,dt*1.5)}
 /** While aiming, the arrow keys turn and tilt the bow (the stick and WASD still walk). True while aiming. */
 export function aimSteer(dt: number,mx: number,mz: number){if(!ME.aiming)return false;const s=(game.P.set&&+game.P.set.aim)||1,k=s*(game.touchMode?.7:1);
- view.aimYaw-=mx*dt*1.8*k;return true}
-addEventListener('pointermove',e=>{if(!ME.aiming||e.pointerType==='mouse'||e.pointerId!==PRESS.id)return;const dx=e.clientX-PRESS.x,dy=e.clientY-PRESS.y;if(Math.hypot(dx,dy)<14)return;
- /* phones (forest walk): the right thumb is a little aim stick: the strip points the way you drag, from where your thumb landed */
- const h=moveFrame.yaw,f=-dy,r=dx;view.aimYaw=Math.atan2(f*Math.sin(h)-r*Math.cos(h),f*Math.cos(h)+r*Math.sin(h))});
-addEventListener('pointermove',e=>{if(!ME.aiming||e.pointerType!=='mouse')return;const s=(game.P.set&&+game.P.set.aim)||1;view.aimYaw-=e.movementX*.0045*s});
+ view.aimYaw-=mx*dt*1.5*k;view.aimPitch=clamp(view.aimPitch-mz*dt*.9*k,-.45,.6);return true}
+addEventListener('pointermove',e=>{if(!ME.aiming||e.pointerType==='mouse'||e.pointerId!==PRESS.id)return;const s=(game.P.set&&+game.P.set.aim)||1,dx=e.clientX-PRESS.x,dy=e.clientY-PRESS.y;PRESS.x=e.clientX;PRESS.y=e.clientY;
+ view.aimYaw-=dx*.0055*s;view.aimPitch=clamp(view.aimPitch-dy*.0045*s,-.45,.6)});/* phones: drag the finger that's holding the bow to aim */
+addEventListener('pointermove',e=>{if(!ME.aiming||e.pointerType!=='mouse')return;const s=(game.P.set&&+game.P.set.aim)||1;view.aimYaw-=e.movementX*.0035*s;view.aimPitch=clamp(view.aimPitch-e.movementY*.003*s,-.45,.6)});
 /** Arrows from other players' bows: just for show (their own screen counts the hits). */
 function netArrow(c: any,pitch: number){const y=c.g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),p=c.g.position;spawnArrow(new THREE.Vector3(p.x+fx*.45,p.y+1.45,p.z+fz*.45),new THREE.Vector3(fx*Math.cos(pitch),Math.sin(pitch),fz*Math.cos(pitch)).multiplyScalar(TUNE.arrowSpeed),false,0)}
 

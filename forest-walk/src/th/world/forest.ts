@@ -3,8 +3,9 @@
 // @ts-ignore: plain JS module
 import { heightAt, boundaryRadius, START, clearings } from '../../world/layout.js';
 
-export const forest: { solids: any; minutes: number; start: { x: number; z: number; yaw: number }; clearings: { x: number; z: number; r: number }[] } = {
+export const forest: { solids: any; camSolids: any; minutes: number; start: { x: number; z: number; yaw: number }; clearings: { x: number; z: number; r: number }[] } = {
   solids: null,
+  camSolids: null,
   minutes: 720,
   start: START,
   clearings,

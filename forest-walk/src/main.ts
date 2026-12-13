@@ -9,6 +9,8 @@ import { START } from './world/layout.js';
 // @ts-ignore
 import { populate } from './world/populate.js';
 // @ts-ignore
+import { CircleWorld } from './world/collision.js';
+// @ts-ignore
 import { buildTerrain } from './world/terrain.js';
 // @ts-ignore
 import { Forest } from './world/trees.js';
@@ -47,6 +49,7 @@ import './th/ui/tactile';
 import './th/ui/icons';
 import './th/entities/actions';
 import './th/entities/combat';
+import './th/ui/menu';
 
 import { game } from './th/core/state';
 import { gW, gH } from './th/core/screen';
@@ -86,6 +89,9 @@ if (params.has('q')) perf.level = Math.max(0, Math.min(4, +params.get('q')!));
 // ---- world --------------------------------------------------------------------
 const data = populate();
 forest.solids = data.solids;
+// bushes don't stop you, but the camera keeps out of them (the bow's low camera would otherwise sit inside one)
+forest.camSolids = new CircleWorld();
+for (const b of data.bushes) forest.camSolids.add(b.x, b.z, 0.85 * b.s, b);
 scene.add(buildTerrain(data.contactShadows));
 const trees = new Forest(scene, data.trees, perf.quality);
 buildRocks(scene, data.rocks);
@@ -213,7 +219,12 @@ function step(raw: number) {
   camera.updateMatrixWorld();
 
   // strangers far away aren't drawn
-  for (const f of foes) f.c.g.visible = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 60;
+  // strangers far away aren't drawn (a beaten one stays hidden: its pieces fly apart instead)
+  for (const f of foes) {
+    const far = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) > 60;
+    if (far && f.c.g.visible) { f.c.g.visible = false; (f as any).culled = true; }
+    else if (!far && (f as any).culled) { (f as any).culled = false; if (f.st !== 'dead') f.c.g.visible = true; }
+  }
 
   // damage numbers and labels float above the world
   for (let i = floats.length - 1; i >= 0; i--) {

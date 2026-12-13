@@ -20,6 +20,8 @@ export class FollowCam {
   T = new THREE.Vector3();
   L = new THREE.Vector3();
   P = { x: 0, z: 0 };
+  LT = new THREE.Vector3();
+  LL = new THREE.Vector3();
   snap = true;
   constructor(cam: THREE.PerspectiveCamera, yaw: number) { this.cam = cam; this.yaw = yaw; }
 
@@ -63,13 +65,21 @@ export class FollowCam {
         L.y = lerp(L.y, F.y + 1.1, k);
       }
     }
+    if (view.low > .001) { /* the bow: blend toward a low camera over your left shoulder (the bow hand), looking where you aim */
+      const lk = sm(view.low), h = view.aimYaw, ax = Math.sin(h), az = Math.cos(h), bx = -Math.cos(h), bz = Math.sin(h), a = sm(view.aim), cp = Math.cos(view.aimPitch), sp = Math.sin(view.aimPitch);
+      const D = lerp(3.4, 2.4, a), Hh = lerp(1.8, 1.12, a) - sp * 1.1 * a, side = -lerp(.35, .85, a);
+      this.LT.set(p.x - ax * D * cp + bx * side, p.y + Hh, p.z - az * D * cp + bz * side);
+      this.LL.set(p.x + ax * 14 * cp + bx * side * .5, p.y + 1.4 + 14 * sp, p.z + az * 14 * cp + bz * side * .5);
+      T.lerp(this.LT, lk); L.lerp(this.LL, lk);
+    }
     { /* the forest: out of trunks and rocks, and above the hills between the camera and you */
       const P = this.P; P.x = T.x; P.z = T.z;
       if (forest.solids) forest.solids.resolve(P, .6);
+      if (forest.camSolids) forest.camSolids.resolve(P, .5);
       T.x = P.x; T.z = P.z;
       for (let i = 0; i <= 4; i++) { const t = i / 4, x = lerp(T.x, L.x, t), z = lerp(T.z, L.z, t), y = lerp(T.y, L.y + 1, t), need = fHeight(x, z) + .9 - y; if (need > 0) T.y += need / Math.max(1 - t, .3); }
     }
-    if (this.snap) { cam.position.copy(T); this.snap = false; } else cam.position.lerp(T, 1 - Math.exp(-dt * 10));
+    if (this.snap) { cam.position.copy(T); this.snap = false; } else cam.position.lerp(T, 1 - Math.exp(-dt * (view.aim > .5 ? 18 : 10)));
     cam.position.y = Math.max(cam.position.y, fHeight(cam.position.x, cam.position.z) + .8);
     if (view.camShake > 0) { view.camShake -= dt; const k = view.camShake * .9; L.x += (Math.random() - .5) * k; L.y += (Math.random() - .5) * k; }
     cam.lookAt(L);

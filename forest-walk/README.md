@@ -17,10 +17,11 @@ phones held upright show a "turn your phone" card.
 | --- | --- | --- |
 | Walk | `W A S D` (Shift to run) | Left thumb: a stick appears where you touch |
 | Act, swing, draw the bow | `E` or click | Tap the right side of the screen |
-| Aim the bow | Hold `E`, turn with the arrow keys or the mouse, let go to shoot | Hold on the right side, drag to point the aim strip, let go to shoot |
+| Aim the bow | Hold `E` (the camera drops over your shoulder), aim with the arrow keys or the mouse, let go to shoot | Hold on the right side, drag to aim, let go to shoot |
 | Jump (twice for a flip) | `Space` | The arrow button |
 | Pockets and backpack | `I`, or `1`-`6` to hold an item, `Q` to put it away | The bag button |
 | Passport and traits | `Esc`, or click your card | Tap your card |
+| Menu (passport, settings, restart) | The ☰ button | The ☰ button |
 
 The first visit opens the character maker, then you pick a class (Scout, Bandit
 or Ranger), which sets your starting weapon and gives your traits a head start.
@@ -100,7 +101,8 @@ about its world, small stand-ins answer for the forest:
 - `entities/player.ts`: your walking, jumping and action button, relative to the camera, around trunks and rocks.
 - `camera/follow.ts`: Tide Hollow's spring-follow camera (lean into sideways runs, settle lower when idle), kept out of trunks and hills.
 - `entities/fruit.ts`: Tide Hollow's fruit as berry bushes.
-- `entities/combat.ts`: strangers camp in the clearings; the bow keeps the normal camera and shows an aim strip on the ground.
+- `entities/combat.ts`: strangers camp in the clearings. The bow works as in Tide Hollow, and `camera/follow.ts` carries its low over-the-shoulder camera.
+- `ui/menu.ts`: the ☰ menu. Restart clears this game's save (`fw.*` keys) and returns to the character maker.
 - Multiplayer, islands, houses, Thomas, chat, the map, photos and sound are stubbed out (`net/room.ts`, `audio/sound.ts` and the small files under `world/`, `town/`, `ui/`).
 
 Characters use toon materials with ink outlines, patched with the forest's

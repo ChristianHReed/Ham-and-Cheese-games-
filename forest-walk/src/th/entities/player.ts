@@ -8,6 +8,7 @@ import { groundY } from '../world/terrain';
 import { forest, fEdge } from '../world/forest';
 import { lerp, $ } from '../core/util';
 import { sticks } from '../core/input';
+import { view } from '../camera/view';
 import { keys } from '../core/keys';
 import { nearDrop, pickUp } from '../ui/inventory';
 import { stopEmote } from './emotes';
@@ -79,7 +80,9 @@ export function updateMe(dt: number) {
     }
   }
   { /* screen to world: forward is where the camera looks */
-    const h = moveFrame.yaw, f = -mz, r = mx;
+    /* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */
+    const base = moveFrame.yaw, k = view.low * view.low * (3 - 2 * view.low), dy = view.aimYaw - base;
+    const h = base + Math.atan2(Math.sin(dy), Math.cos(dy)) * k, f = -mz, r = mx;
     mx = f * Math.sin(h) - r * Math.cos(h);
     mz = f * Math.cos(h) + r * Math.sin(h);
   }
