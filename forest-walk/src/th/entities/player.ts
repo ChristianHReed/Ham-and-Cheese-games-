@@ -149,9 +149,10 @@ export function updateMe(dt: number) {
     me.yaw += dy * Math.min(1, dt * 14);
   }
   me.c.g.position.copy(me.pos); me.c.g.rotation.y = me.yaw;
+  me.c.crouch = sneak.w; /* the crouch itself is a pose (character.ts) */
   animChar(me.c, dt, moving && me.jy === 0, len);
   if (me.land > 0) { me.land -= dt; const k = Math.sin(me.land / .18 * Math.PI) * .05; me.c.g.scale.set(1 + k, 1 - k, 1 + k); } else me.c.g.scale.set(1, 1, 1);
-  if (sneak.w > .01) { const w = sneak.w; me.c.g.scale.y *= 1 - .24 * w; me.c.g.scale.x *= 1 + .05 * w; me.c.g.scale.z *= 1 + .05 * w; me.c.g.rotation.order = 'YXZ'; me.c.g.rotation.x = .16 * w; } else me.c.g.rotation.x = 0; /* a low crouch, leaning in */
+
   updateTarget();
 }
 

@@ -356,6 +356,10 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
  if(c.held)c.held.visible=!c.swIn&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
+ {const w=(c.crouch||0)*(c.air<0&&!c.emote&&!c.sit&&!(c.swimW>.3)?1:0);if(w>.01){/* a sneaking crouch (forest walk, hamilton): hips drop, knees splay out, the body leans in and the hands come up; nothing squashes */
+  py-=.13*h*w;rx+=.32*w;L0.rotation.z=lerp(L0.rotation.z,-.78,w);L1.rotation.z=lerp(L1.rotation.z,.78,w);L0.rotation.x=L0.rotation.x*(1-.45*w)-.38*w;L1.rotation.x=L1.rotation.x*(1-.45*w)-.38*w;
+  if(!c.act&&!c.swIn&&c.heldK!=='bow'){A0.rotation.x=lerp(A0.rotation.x,-.85,w);A1.rotation.x=lerp(A1.rotation.x,-.85,w);A0.rotation.z=lerp(A0.rotation.z,-.35,w);A1.rotation.z=lerp(A1.rotation.z,.35,w)}
+  c.head.rotation.x=lerp(c.head.rotation.x||0,-.25,w)}else if(c.crouchW)c.head.rotation.x=0;c.crouchW=w}
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 export function itemMesh(k: string){const g=new THREE.Group();
