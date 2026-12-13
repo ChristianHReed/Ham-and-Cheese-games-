@@ -17,6 +17,7 @@ export class FollowCam {
   F = { x: 0, y: 0, z: 0, vx: 0, vz: 0, on: false, lean: 0 };
   still = 0;
   idle = 0;
+  run = 0;
   T = new THREE.Vector3();
   L = new THREE.Vector3();
   P = { x: 0, z: 0 };
@@ -63,6 +64,16 @@ export class FollowCam {
         T.y = lerp(T.y, F.y + 3.7 * far, k);
         T.x = lerp(T.x, L.x + bx / d * 8.6 * far, k); T.z = lerp(T.z, L.z + bz / d * 8.6 * far, k);
         L.y = lerp(L.y, F.y + 1.1, k);
+      }
+    }
+    { /* running forward (hamilton): the camera eases lower behind you, so you see more of what's ahead */
+      const fwd = ((me.wx || 0) * fx + (me.wz || 0) * fz) / 6, want = clamp((fwd - .3) / .6, 0, 1);
+      this.run += (want - this.run) * Math.min(1, dt * (want > this.run ? 1.2 : .8));
+      if (this.run > .002) {
+        const k = sm(this.run) * (1 - sm(this.idle)), bx = T.x - L.x, bz = T.z - L.z, d = Math.hypot(bx, bz) || 1;
+        T.y = lerp(T.y, F.y + 4.3 * far, k);
+        T.x = lerp(T.x, L.x + bx / d * 9.2 * far, k); T.z = lerp(T.z, L.z + bz / d * 9.2 * far, k);
+        L.y = lerp(L.y, F.y + .9, k);
       }
     }
     if (view.low > .001) { /* the bow: blend toward a low camera over your left shoulder (the bow hand), looking where you aim */

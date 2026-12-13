@@ -18,7 +18,8 @@ phones held upright show a "turn your phone" card.
 | Walk | `W A S D` (Shift to run) | Left thumb: a stick appears where you touch |
 | Act, swing, draw the bow | `E` or click | Tap the right side of the screen |
 | Aim the bow | Hold `E` (the camera drops over your shoulder), aim with the arrow keys or the mouse, let go to shoot | Hold on the right side, drag to aim, let go to shoot |
-| Jump (twice for a flip) | `Space` | The arrow button |
+| Jump (twice for a flip, high enough to clear a stranger) | `Space` | The arrow button |
+| Air slam (attack in the air with a blade out) | `E` mid-jump | Tap the right side mid-jump |
 | Pockets and backpack | `I`, or `1`-`6` to hold an item, `Q` to put it away | The bag button |
 | Passport and traits | `Esc`, or click your card | Tap your card |
 | Menu (passport, settings, restart) | The ☰ button | The ☰ button |
@@ -28,6 +29,8 @@ or Ranger), which sets your starting weapon and gives your traits a head start.
 A camp of three strangers waits in each of three quieter clearings; they come
 back a while after you beat them. Health doesn't come back by itself: shake the
 berry bushes (or hit them), pick up the berries, hold them and press act to eat.
+You can jump up onto rocks and fallen logs and walk along their tops. Small
+stones you just step onto.
 
 ## Run it locally
 
@@ -99,7 +102,8 @@ about its world, small stand-ins answer for the forest:
 - `world/forest.ts` is the bridge: the forest's height, edge, solids and time of day.
 - `world/terrain.ts`, `world/grid.ts`: ground height, where things can stand, where you wake up.
 - `entities/player.ts`: your walking, jumping and action button, relative to the camera, around trunks and rocks.
-- `camera/follow.ts`: Tide Hollow's spring-follow camera (lean into sideways runs, settle lower when idle), kept out of trunks and hills.
+- `camera/follow.ts`: Tide Hollow's spring-follow camera (lean into sideways runs, settle lower when idle, and lower while running forward), kept out of trunks, bushes and hills.
+- `world/forest.ts` also knows the tops of rocks and logs (`solidTop`, `groundAt`), so you can stand on them.
 - `entities/fruit.ts`: Tide Hollow's fruit as berry bushes.
 - `entities/combat.ts`: strangers camp in the clearings. The bow works as in Tide Hollow, and `camera/follow.ts` carries its low over-the-shoulder camera.
 - `ui/menu.ts`: the ☰ menu. Restart clears this game's save (`fw.*` keys) and returns to the character maker.

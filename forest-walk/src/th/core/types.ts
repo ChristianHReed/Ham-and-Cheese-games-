@@ -103,6 +103,9 @@ export interface LocalPlayer {
   c: Char;
   pos: THREE.Vector3;
   yaw: number;
+  /** forest walk: feet height (absolute, so you can stand on rocks and logs), and a dive in progress. */
+  fy?: number;
+  slam?: { k: string } | null;
   jy: number;
   vy: number;
   land: number;

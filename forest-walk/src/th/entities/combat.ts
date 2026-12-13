@@ -90,7 +90,7 @@ export const hpFull=()=>(game.P.hp??hpMax())>=hpMax();
 function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
 function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
 function flash(k: string){let f=$('#cFlash');if(!f){f=document.createElement('div');f.id='cFlash';$('#app').appendChild(f)}f.className='';void f.offsetWidth;f.className=k}
-function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r);[x,z]=edge(x,z);p.x=x;p.z=z}
+function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r,game.me&&p===game.me.pos&&game.me.fy!==undefined?game.me.fy:-Infinity);/* forest walk: you can be up on a rock */[x,z]=edge(x,z);p.x=x;p.z=z}
 
 /* ---------- slash arcs: a pale crescent that flashes along the blade's path ---------- */
 const ARC_G=new THREE.RingGeometry(.5,1.5,24,1,-1.15,2.3);
@@ -164,6 +164,7 @@ function nearestFoe(R: number){const me=game.me!;let best: Foe|null=null,bs=1e9;
 /** Exhausted: no swings and no jumps until the energy is back (said once, when it happens; extra taps stay quiet). */
 export function tooTired(){return !!(ME.tired&&game.me)}
 export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();return}
+ if(airSlam())return;
  if(tooTired()||ME.stun>0)return;
  const a=c.act;if(a){const m=SW[a.k];/* a tap during a swing's follow-through cuts straight into the next swing (no waiting on the recovery) */
   const B=BLADE[c.wk||'sword'];if(!m||!a.k.startsWith(B.pre)||a.t<m.hit+.04){if(a.k==='draw'||a.k.startsWith(B.pre))me.comboQ=true;return}c.act=null}
@@ -205,6 +206,21 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
  hurtFx(f,dmg,ux,uz,kind);
  if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId(),ranged);else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0,ranged?1:0]});f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}
  return kind?2:1}
+
+/* ---------- air slam (forest walk, hamilton): attack in the air to dive down onto the ground ---------- */
+/** Extra damage a slam does over a finisher, by weapon: the lighter the blade, the more the fall adds. */
+const SLAM={sword:1.4,dual:1.5,dagger:1.9} as Record<string,number>,SLAM_R=2.6;
+/** In the air with a blade out: dive. True if it started one. */
+function airSlam(){const me=game.me!,c=me.c;if(!(me.jy>.5)||me.slam||tooTired()||ME.stun>0)return false;
+ const B=BLADE[c.wk||'sword'],cost=enCost()*B.cost*1.4;if(ME.en<cost){exhaust();return true}ME.en-=cost;ME.enT=0;
+ const f=nearestFoe(4.5);if(f){me.yaw=Math.atan2(f.pos.x-me.pos.x,f.pos.z-me.pos.z);c.g.rotation.y=me.yaw;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz),go=Math.max(0,d-.8);if(go>.05)ME.lunge={x:dx/d*go/.18,z:dz/d*go/.18,t:.18}}/* homes in on the nearest one */
+ me.slam={k:c.wk||'sword'};me.vy=Math.min(me.vy,-22);me.dbl=true;c.act=null;c.jst=null;startAct(c,B.pre+'3');sfx('swish',1,.8);return true}
+/** Landing a slam: everyone close by takes a heavy hit and is knocked back; the ground shakes. */
+export function slamLand(){const me=game.me!,c=me.c,k=me.slam?me.slam.k:'sword';me.slam=null;const B=BLADE[k]||BLADE.sword;
+ view.camShake=Math.max(view.camShake,.32);combat.hitstop=Math.max(combat.hitstop,.07);slashFx(c,3,'#fff4c2');
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;puff(me.pos.x+Math.cos(a)*1.1,me.pos.z+Math.sin(a)*1.1,'#e9dcc0',2)}popBirds(me.pos.x,me.pos.y+.6,me.pos.z,SLAM_R);
+ for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>SLAM_R)continue;
+  const ux=dx/(d||1),uz=dz/(d||1);landHit(f,B.dmg[3]*(SLAM[k]||1.4)*(1-.25*d/SLAM_R),ux,uz,true,TUNE.sneakX)}}
 
 /* ---------- the bow ---------- */
 const bowCost=()=>TUNE.bowCost*Math.max(.5,1-TUNE.dexCost*tr('dex'));
@@ -424,7 +440,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
  {const k=Math.min(1,dt*(sp>f.pers.spd*6?7:10));f.vel.x+=(mx*sp-f.vel.x)*k;f.vel.z+=(mz*sp-f.vel.z)*k}/* momentum: they lean into a run and skid out of it */
  let ox=f.vel.x*dt,oz=f.vel.z*dt;if(f.kb.x||f.kb.z){ox+=f.kb.x*dt;oz+=f.kb.z*dt;const k=Math.exp(-dt*9);f.kb.x*=k;f.kb.z*=k;if(Math.hypot(f.kb.x,f.kb.z)<.05)f.kb.x=f.kb.z=0}
  if(f.st!=='dead'){for(const o of foes){if(o===f||o.st==='dead')continue;const ex=f.pos.x-o.pos.x,ez=f.pos.z-o.pos.z,ed=Math.hypot(ex,ez);if(ed<.9&&ed>1e-3){ox+=ex/ed*(.9-ed)*.5;oz+=ez/ed*(.9-ed)*.5}}
-  if(see&&d<.95&&d>1e-3){ox-=dx/d*(.95-d);oz-=dz/d*(.95-d)}}
+  if(see&&d<.95&&d>1e-3&&!(game.me&&game.me.jy>.9)){ox-=dx/d*(.95-d);oz-=dz/d*(.95-d)}/* forest walk: a double jump sails clean over their heads */}
  if(f.dodge>0)f.dodge-=dt;if(f.dcd>0)f.dcd-=dt;if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}if(f.jy>0)ox=f.kb.x*dt,oz=f.kb.z*dt}/* in the air: no steering */
  const was=f.pos.clone();if(!isSwim(f.pos.x+ox,f.pos.z+oz))moveBy(f.pos,ox,oz,.42);
  const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=groundY(f.pos.x,f.pos.z)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}

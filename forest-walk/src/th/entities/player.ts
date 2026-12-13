@@ -5,14 +5,14 @@ import { game } from '../core/state';
 import { scene } from '../render/scene';
 import { buildChar, setHeld, animChar, startAct } from './character';
 import { groundY } from '../world/terrain';
-import { forest, fEdge } from '../world/forest';
+import { forest, fEdge, groundAt, blocks, STEP } from '../world/forest';
 import { lerp, $ } from '../core/util';
 import { sticks } from '../core/input';
 import { view } from '../camera/view';
 import { keys } from '../core/keys';
 import { nearDrop, pickUp } from '../ui/inventory';
 import { stopEmote } from './emotes';
-import { koHold, moveScale, swordAction, tooTired, aimSteer } from './combat';
+import { koHold, moveScale, swordAction, tooTired, aimSteer, slamLand } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 
 /** The camera's heading, set each frame by main.ts: the stick and WASD walk relative to it. */
@@ -52,13 +52,24 @@ export function jump() {
     if (game.me.dbl) return;
     game.me.dbl = true; game.me.vy = 8.2; game.me.c.air = 0; game.me.c.jst = 'flip'; return;
   }
-  game.me.vy = 8.5; game.me.jy = .001; game.me.dbl = false; game.me.c.air = 0; game.me.c.jst = 'kick'; stopEmote();
+  game.me.vy = 8.5; game.me.jy = .001; game.me.slam = null; game.me.dbl = false; game.me.c.air = 0; game.me.c.jst = 'kick'; stopEmote();
 }
 
-/** Push a circle of radius r at x,z out of the forest's trunks, rocks and logs. */
-export function resolve(x: number, z: number, r: number) {
+/** Push a circle of radius r at x,z out of the forest's trunks, rocks and logs. With feet given, a rock or log you're
+    up level with doesn't push: you can walk across its top. */
+export function resolve(x: number, z: number, r: number, feet = -Infinity) {
   P.x = x; P.z = z;
-  if (forest.solids) forest.solids.resolve(P, r);
+  if (!forest.solids) return [P.x, P.z];
+  if (!isFinite(feet)) { forest.solids.resolve(P, r); return [P.x, P.z]; }
+  for (let it = 0; it < 3; it++) {
+    let moved = false;
+    forest.solids.query(P.x, P.z, r + 2, (c: any) => {
+      const dx = P.x - c.x, dz = P.z - c.z, rr = c.r + r, d2 = dx * dx + dz * dz;
+      if (d2 >= rr * rr || d2 < 1e-8 || !blocks(c, P.x, P.z, feet)) return;
+      const d = Math.sqrt(d2), push = rr - d; P.x += dx / d * push; P.z += dz / d * push; moved = true;
+    });
+    if (!moved) break;
+  }
   return [P.x, P.z];
 }
 
@@ -99,7 +110,8 @@ export function updateMe(dt: number) {
     }
   }
   let nx = me.pos.x + sx, nz = me.pos.z + sz;
-  [nx, nz] = resolve(nx, nz, RADIUS);
+  if (me.fy === undefined) me.fy = me.pos.y;
+  [nx, nz] = resolve(nx, nz, RADIUS, me.fy);
   [nx, nz] = edge(nx, nz);
   const ox = me.pos.x, oz = me.pos.z;
   me.pos.x = nx; me.pos.z = nz;
@@ -107,12 +119,22 @@ export function updateMe(dt: number) {
   (me as any).vx = (nx - ox) / Math.max(dt, 1e-4); (me as any).vz = (nz - oz) / Math.max(dt, 1e-4);
   const moving = len > .15 || Math.hypot(me.wx, me.wz) > 1;
   if (moving && me.c.emote) stopEmote();
-  if (me.jy > 0 || me.vy > 0) {
-    me.vy -= 26 * dt; me.jy = Math.max(0, me.jy + me.vy * dt);
-    if (me.jy === 0) { me.vy = 0; me.land = .18; me.c.air = -1; me.dbl = false; }
+  { /* up and down: jumps, falls, and standing on rocks and logs (feet height `fy` is absolute) */
+    const air = me.jy > 0 || me.vy > 0;
+    const g = groundAt(nx, nz, me.fy, Math.max(STEP, -(me.vy || 0) * dt + .05));
+    if (air) {
+      me.vy -= 26 * dt; me.fy += me.vy * dt;
+      if (me.fy <= g) {
+        me.fy = g; me.vy = 0; me.jy = 0; me.land = .18; me.c.air = -1; me.dbl = false;
+        if (me.slam) slamLand();
+      } else me.jy = Math.max(.001, me.fy - g);
+    } else if (g < me.fy - .35) { /* walked off the edge of a rock or log: fall */
+      me.vy = 0; me.jy = me.fy - g; me.c.air = 0; me.c.jst = 'kick';
+    } else me.fy = g > me.fy ? Math.min(g, me.fy + dt * 6) : g; /* a small step up eases; down follows the ground */
+    me.by = g;
   }
   me.c.swim = false;
-  me.pos.y = baseY(me, dt) + me.jy;
+  me.pos.y = me.fy;
   if (len > .15 && !aiming) {
     const ty = Math.atan2(mx, mz);
     let dy = ty - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));

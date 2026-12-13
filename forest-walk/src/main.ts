@@ -257,4 +257,4 @@ requestAnimationFrame((t) => { clock.last = t; requestAnimationFrame(frame); });
 document.body.classList.add('ready');
 
 // test hooks: let automated checks drive the game
-(window as any).__forest = { THREE, forestTrees: data.trees, game, camCtl, atmosphere, perf, step, renderer, scene, camera, foes, setTime: (t: number) => { atmosphere.t = t; } };
+(window as any).__forest = { THREE, forestTrees: data.trees, forestSolids: data.solids, game, camCtl, atmosphere, perf, step, renderer, scene, camera, foes, setTime: (t: number) => { atmosphere.t = t; } };
