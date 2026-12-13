@@ -160,7 +160,7 @@ export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME
 /** Letting go of the action button: lowers a guard, or looses an arrow. */
 export function actRelease(){PRESS.on=false;PRESS.id=null;ME.hold=false;if(ME.pend){ME.pend=false;if(!ME.guarded&&game.me&&game.me.c.swD&&ME.ko<=0)swordAttack()}if(ME.aiming)fireBow()}
 function nearestFoe(R: number){const me=game.me!;let best: Foe|null=null,bs=1e9;for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R)continue;
-  const s=d*(Math.abs(ang(Math.atan2(dx,dz)-me.yaw))<1.2?1:1.8);if(s<bs){bs=s;best=f}}return best}
+  if(d<bs){bs=d;best=f}}return best}
 /** Exhausted: no swings and no jumps until the energy is back (said once, when it happens; extra taps stay quiet). */
 export function tooTired(){return !!(ME.tired&&game.me)}
 export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();return}
@@ -171,8 +171,8 @@ export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();re
  if(ME.en<cost){exhaust();return}
  ME.en-=cost;ME.enT=0;if(ME.en<cost){exhaust()}
  const chain=performance.now()-(c.lastEnd||0)<420||(a&&a.k.startsWith(B.pre));const n=chain?ME.combo%3+1:1;ME.combo=n;
- const f=nearestFoe(3.6);/* lock on: face the nearest one in reach and dash in */
- if(f){const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);me.yaw=Math.atan2(dx,dz);c.g.rotation.y=me.yaw;const go=Math.max(0,d-1.2);if(go>.05)ME.lunge={x:dx/d*go/.06,z:dz/d*go/.06,t:.06}}
+ const f=nearestFoe(5);/* lock on: face the nearest one in reach and dash in (forest walk, hamilton: always the nearest, from a little further) */
+ if(f){const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);me.yaw=Math.atan2(dx,dz);c.g.rotation.y=me.yaw;const go=Math.min(2.6,Math.max(0,d-1.2));if(go>.05)ME.lunge={x:dx/d*go/.1,z:dz/d*go/.1,t:.1}}
  else ME.lunge={x:Math.sin(me.yaw)*5,z:Math.cos(me.yaw)*5,t:.05};
  if(isHost()){for(const o of foes)maybeDodge(o,me.pos.x,me.pos.z,me.yaw,tr('acc'))}else send({a:[+me.pos.x.toFixed(2),+me.pos.z.toFixed(2),+me.yaw.toFixed(2),tr('acc')]});/* whoever runs the strangers decides who dodges */
  startAct(c,B.pre+n,()=>strike(n));slashFx(c,n,'#eaf8ff');sfx('swish',1,rr(.08)*(1+n*.06)*(c.wk==='dagger'?1.2:1));NET.fx(12,B.fx+n);ME.out=0}
