@@ -1,0 +1,3 @@
+/* The emotes and meeting reactions you can do and their names, and the ids held items travel as over the network (a leaf module: no imports, safe to use at load from anywhere). */
+
+export const EMOTES=['wave','dance','sleep','sit'],REACTS=['clap','wave','shake','nod','facepalm','laugh'],REACT_NAME: Record<string, string>={clap:'Clap',wave:'Wave',shake:'Shake head',nod:'Nod',facepalm:'Facepalm',laugh:'Laugh'},ITEM_ID: Record<string, number>={sign:1,axe:2,camera:3,hammer:4,shovel:5,sword:6,fruit:7,dual:8,bow:9,dagger:10,bigpack:11},ID_ITEM=[null,'sign','axe','camera','hammer','shovel','sword','fruit','dual','bow','dagger','bigpack'];

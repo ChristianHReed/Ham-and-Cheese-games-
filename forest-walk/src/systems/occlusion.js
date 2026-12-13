@@ -43,12 +43,16 @@ export class Occlusion {
         if (px * px + pz * pz < tr * tr && lineY < o.trunkTop && lineY > o.y - 0.5) blocks = true;
         // canopy: sphere vs segment (3D)
         if (!blocks) {
-          const cx = o.crown.x, cy = o.crown.y, cz = o.crown.z;
+          // the crown as a short column of spheres, so a pine's long cone of low branches counts too
+          const cx = o.crown.x, cz = o.crown.z;
           const l3 = dx * dx + dy * dy + dz * dz;
-          const u = Math.max(0, Math.min(0.93, ((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / l3));
-          const qx = ax + dx * u - cx, qy = ay + dy * u - cy, qz = az + dz * u - cz;
           const rr = o.crown.r * 0.95 * hyst;
-          if (qx * qx + qy * qy + qz * qz < rr * rr) blocks = true;
+          for (let k = 0; k < 4 && !blocks; k++) {
+            const cy = o.y + (o.crown.y - o.y) * (0.4 + 0.2 * k);
+            const u = Math.max(0, Math.min(0.93, ((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / l3));
+            const qx = ax + dx * u - cx, qy = ay + dy * u - cy, qz = az + dz * u - cz;
+            if (qx * qx + qy * qy + qz * qz < rr * rr) blocks = true;
+          }
         }
       } else if (o.size !== undefined) {
         const rr = o.size * 1.25 * hyst + 0.2;

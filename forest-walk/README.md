@@ -5,29 +5,37 @@ Meadows, wildflowers, ferns and soft rounded trees; grass that sways in travelli
 gusts of wind; cloud shadows drifting across the ground; and a 20 minute loop of
 warm golden day (10 min) and blue-violet night with fireflies (10 min).
 
-There are no menus, HUD or sound. The page opens straight into the forest.
+Your character, its customizer, classes, traits, XP and levels, health, the
+weapons-only inventory, the strangers you fight and the HUD all come from
+[Tide Hollow](https://github.com/hamiltonneumann/tide-hollow), ported into the
+forest (offline, no sound). The game is landscape only, like Tide Hollow:
+phones held upright show a "turn your phone" card.
 
 ## Play
 
-| Platform | Controls |
-| --- | --- |
-| Desktop | `W A S D` or the arrow keys |
-| Phone / tablet | Touch anywhere on the left half of the screen and drag: a joystick appears under your thumb and disappears when you let go |
+| | Desktop | Phone (landscape) |
+| --- | --- | --- |
+| Walk | `W A S D` (Shift to run) | Left thumb: a stick appears where you touch |
+| Act, swing, draw the bow | `E` or click | Tap the right side of the screen |
+| Aim the bow | Hold `E`, turn with the arrow keys or the mouse, let go to shoot | Hold on the right side, drag to point the aim strip, let go to shoot |
+| Jump (twice for a flip) | `Space` | The arrow button |
+| Pockets and backpack | `I`, or `1`-`6` to hold an item, `Q` to put it away | The bag button |
+| Passport and traits | `Esc`, or click your card | Tap your card |
 
-The camera follows from behind and cannot be rotated. It drifts up to about 27°
-toward the side you walk to and eases back to centre.
+The first visit opens the character maker, then you pick a class (Scout, Bandit
+or Ranger), which sets your starting weapon and gives your traits a head start.
+A camp of three strangers waits in each of three quieter clearings; they come
+back a while after you beat them. Health doesn't come back by itself: shake the
+berry bushes (or hit them), pick up the berries, hold them and press act to eat.
 
 ## Run it locally
 
-ES modules need to be served over HTTP (opening the file directly won't work):
-
 ```sh
 cd forest-walk
-npx http-server -c-1 .     # or: python3 -m http.server
+npm install
+npm run dev        # Vite dev server
+npm run build      # type-check and build to dist/
 ```
-
-Then open `http://localhost:8080`. To try it on a phone, open the same address
-using your computer's LAN IP while both are on the same Wi-Fi.
 
 Optional URL parameters, handy while developing:
 
@@ -36,13 +44,14 @@ Optional URL parameters, handy while developing:
 
 ## How it is built
 
-Three.js r170 (vendored in `src/vendor`, MIT) and WebGL only. No external
+Three.js r170 (npm, MIT), TypeScript and Vite. No external
 assets: every mesh, texture and shader is generated in code from fixed seeds, so
 the world is identical on every visit.
 
 ```
 src/
-  main.js                  wiring and the frame loop
+  main.ts                  wiring and the frame loop
+  th/                      Tide Hollow's character, HUD, combat and UI (see below)
   core/random.js           seeded RNG, value noise, tileable noise texture
   core/geometry.js         procedural geometry helpers (tubes, lumpy blobs)
   world/layout.js          hand-authored layout: clearings, path, hills, edge bowl;
@@ -57,11 +66,6 @@ src/
   render/shaderLib.js      shared uniforms and shader patches: wind, gusts, cloud
                            shadows, dithered dissolve, colour grade
   render/atmosphere.js     day/night cycle, sun & moon, sky dome, fog, fireflies
-  player/character.js      procedural character and rig
-  player/animation.js      walk cycle with two-bone leg IK on real terrain
-  player/controller.js     movement, acceleration, collisions, boundary
-  camera/cameraController.js  follow camera with limited yaw drift
-  systems/input.js         keyboard + floating touch joystick
   systems/occlusion.js     fades trees/rocks between camera and character
   systems/performance.js   adaptive quality levels and 30 fps fallback
 ```
@@ -79,11 +83,27 @@ src/
   so they look the same on every material.
 - **Occlusion** uses a 4×4 Bayer dither driven by a per-instance fade value, so
   trees and rocks dissolve smoothly without transparency sorting.
-- **Walking** advances the gait phase by distance travelled and plants each foot
-  on the terrain under it with analytic two-bone IK. The hips lower as needed so
-  legs never over-extend, which also produces the natural vertical bob.
 - **Performance**: instancing everywhere, three tree LODs (only near and mid cast
   shadows), terrain tiles and grass chunks are frustum culled, capped pixel
   ratio, texel-snapped shadow camera that follows the player, and an adaptive
   quality manager that steps quality down on sustained slow frames and locks to
   a steady 30 fps on the lowest level if needed.
+
+### The Tide Hollow port (`src/th/`)
+
+Tide Hollow's files are copied with their own names and folders, mostly
+unchanged, so fixes can move between the two games. Where the island game asked
+about its world, small stand-ins answer for the forest:
+
+- `world/forest.ts` is the bridge: the forest's height, edge, solids and time of day.
+- `world/terrain.ts`, `world/grid.ts`: ground height, where things can stand, where you wake up.
+- `entities/player.ts`: your walking, jumping and action button, relative to the camera, around trunks and rocks.
+- `camera/follow.ts`: Tide Hollow's spring-follow camera (lean into sideways runs, settle lower when idle), kept out of trunks and hills.
+- `entities/fruit.ts`: Tide Hollow's fruit as berry bushes.
+- `entities/combat.ts`: strangers camp in the clearings; the bow keeps the normal camera and shows an aim strip on the ground.
+- Multiplayer, islands, houses, Thomas, chat, the map, photos and sound are stubbed out (`net/room.ts`, `audio/sound.ts` and the small files under `world/`, `town/`, `ui/`).
+
+Characters use toon materials with ink outlines, patched with the forest's
+shader so cloud shadows and the day/night colour grade fall on them too.
+Trees (including the long cone of a pine) dissolve when they come between the
+higher camera and you.

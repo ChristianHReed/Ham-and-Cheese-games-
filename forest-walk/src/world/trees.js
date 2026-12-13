@@ -287,6 +287,8 @@ export class Forest {
     this._frustum.setFromProjectionMatrix(this._pm);
     const nr2 = this.nearRadius * this.nearRadius;
     const sr2 = this.shadowRadius * this.shadowRadius;
+    // trees close to the lens also get the near model, so they can dissolve out of the way of a high camera
+    const cpx = camera.position.x, cpz = camera.position.z, cr2 = 14 * 14;
     for (const s of this.species) {
       s.nearList.length = 0;
       s.farCount = 0;
@@ -296,7 +298,8 @@ export class Forest {
       const s = this.species[t.type];
       const dx = t.x - center.x, dz = t.z - center.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 < nr2) {
+      const cx = t.x - cpx, cz = t.z - cpz;
+      if (d2 < nr2 || cx * cx + cz * cz < cr2) {
         const i = s.nearList.length;
         s.nearList.push(t);
         s.nearTrunk.setMatrixAt(i, t.matrix);

@@ -1,0 +1,151 @@
+/* The player in the forest: Tide Hollow's character, jump, action button and combat hooks,
+   walking camera-relative on the forest's ground and around its trunks, rocks and logs. */
+import * as THREE from 'three';
+import { game } from '../core/state';
+import { scene } from '../render/scene';
+import { buildChar, setHeld, animChar, startAct } from './character';
+import { groundY } from '../world/terrain';
+import { forest, fEdge } from '../world/forest';
+import { lerp, $ } from '../core/util';
+import { sticks } from '../core/input';
+import { keys } from '../core/keys';
+import { nearDrop, pickUp } from '../ui/inventory';
+import { stopEmote } from './emotes';
+import { koHold, moveScale, swordAction, tooTired, aimSteer } from './combat';
+import { knockFruit, eatFruit } from './fruit';
+
+/** The camera's heading, set each frame by main.ts: the stick and WASD walk relative to it. */
+export const moveFrame = { yaw: 0 };
+const RADIUS = 0.42;
+const P = { x: 0, z: 0 };
+
+export function makeMe() {
+  if (game.me) scene.remove(game.me.c.g);
+  const c = buildChar(game.P.app, game.P.username || ' ');
+  setHeld(c, game.P.eq);
+  scene.add(c.g);
+  game.me = { c, pos: game.me ? game.me.pos : new THREE.Vector3(), yaw: game.me ? game.me.yaw : 0, jy: 0, vy: 0, land: 0 } as any;
+  c.g.position.copy(game.me!.pos);
+  c.g.rotation.y = game.me!.yaw;
+  if (!game.P.username && c.tag) c.tag.visible = false;
+}
+
+/** Keep a point inside the forest's soft edge. */
+export function edge(x: number, z: number) {
+  const d = Math.hypot(x, z), R = fEdge(x, z);
+  if (d <= R) return [x, z];
+  return [x * R / d, z * R / d];
+}
+
+export function baseY(o: any, dt: number) {
+  const ty = groundY(o.pos.x, o.pos.z);
+  o.by = o.by === undefined ? ty : lerp(o.by, ty, Math.min(1, dt * (ty > o.by ? 16 : 12)));
+  return o.by;
+}
+
+/** First jump is a kick; jump again in the air for a double jump that flips. */
+export function jump() {
+  if (!game.me || game.mode !== 'play') return;
+  if (tooTired()) return;
+  if (game.me.jy > 0) {
+    if (game.me.dbl) return;
+    game.me.dbl = true; game.me.vy = 8.2; game.me.c.air = 0; game.me.c.jst = 'flip'; return;
+  }
+  game.me.vy = 8.5; game.me.jy = .001; game.me.dbl = false; game.me.c.air = 0; game.me.c.jst = 'kick'; stopEmote();
+}
+
+/** Push a circle of radius r at x,z out of the forest's trunks, rocks and logs. */
+export function resolve(x: number, z: number, r: number) {
+  P.x = x; P.z = z;
+  if (forest.solids) forest.solids.resolve(P, r);
+  return [P.x, P.z];
+}
+
+export function updateMe(dt: number) {
+  const me = game.me!;
+  if (koHold(dt)) return;
+  let mx = 0, mz = 0;
+  if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1;
+  if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+  if (sticks.L) { mx += sticks.L.dx / 50; mz += sticks.L.dy / 50; }
+  let aiming = false;
+  { /* drawing the bow: the arrow keys aim, WASD or the stick still walk (slowly) */
+    let ax = 0, az = 0;
+    if (keys.ArrowLeft) ax -= 1; if (keys.ArrowRight) ax += 1; if (keys.ArrowUp) az -= 1; if (keys.ArrowDown) az += 1;
+    if (aimSteer(dt, ax, az)) {
+      aiming = true; mx = mz = 0;
+      if (keys.KeyW) mz -= 1; if (keys.KeyS) mz += 1; if (keys.KeyA) mx -= 1; if (keys.KeyD) mx += 1;
+      if (sticks.L) { mx += sticks.L.dx / 50; mz += sticks.L.dy / 50; }
+    }
+  }
+  { /* screen to world: forward is where the camera looks */
+    const h = moveFrame.yaw, f = -mz, r = mx;
+    mx = f * Math.sin(h) - r * Math.cos(h);
+    mz = f * Math.cos(h) + r * Math.sin(h);
+  }
+  let len = Math.hypot(mx, mz);
+  if (len > 1) { mx /= len; mz /= len; len = 1; }
+  const sp = 6 * (keys.ShiftLeft || keys.ShiftRight ? 1.5 : 1) * moveScale();
+  { const ka = 1 - Math.exp(-dt * (len > .15 ? 11 : 14)); me.wx = lerp(me.wx || 0, mx * sp, ka); me.wz = lerp(me.wz || 0, mz * sp, ka); }
+  let sx = me.wx * dt, sz = me.wz * dt;
+  { /* the forest's edge: walking outward slows over the last stretch, so you glide along it */
+    const x = me.pos.x, z = me.pos.z, d = Math.hypot(x, z);
+    if (d > 1) {
+      const Re = fEdge(x, z), soft = 3, ux = x / d, uz = z / d, out = sx * ux + sz * uz;
+      if (out > 0 && d > Re - soft) { let k = Math.min(1, Math.max(0, (Re - d) / soft)); k = k * k * (3 - 2 * k); sx -= ux * out * (1 - k); sz -= uz * out * (1 - k); }
+    }
+  }
+  let nx = me.pos.x + sx, nz = me.pos.z + sz;
+  [nx, nz] = resolve(nx, nz, RADIUS);
+  [nx, nz] = edge(nx, nz);
+  const ox = me.pos.x, oz = me.pos.z;
+  me.pos.x = nx; me.pos.z = nz;
+  /* the real velocity after bumping into things, so the camera and feet never slide */
+  (me as any).vx = (nx - ox) / Math.max(dt, 1e-4); (me as any).vz = (nz - oz) / Math.max(dt, 1e-4);
+  const moving = len > .15 || Math.hypot(me.wx, me.wz) > 1;
+  if (moving && me.c.emote) stopEmote();
+  if (me.jy > 0 || me.vy > 0) {
+    me.vy -= 26 * dt; me.jy = Math.max(0, me.jy + me.vy * dt);
+    if (me.jy === 0) { me.vy = 0; me.land = .18; me.c.air = -1; me.dbl = false; }
+  }
+  me.c.swim = false;
+  me.pos.y = baseY(me, dt) + me.jy;
+  if (len > .15 && !aiming) {
+    const ty = Math.atan2(mx, mz);
+    let dy = ty - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    me.yaw += dy * Math.min(1, dt * 14);
+  }
+  me.c.g.position.copy(me.pos); me.c.g.rotation.y = me.yaw;
+  animChar(me.c, dt, moving && me.jy === 0, len);
+  if (me.land > 0) { me.land -= dt; const k = Math.sin(me.land / .18 * Math.PI) * .05; me.c.g.scale.set(1 + k, 1 - k, 1 + k); } else me.c.g.scale.set(1, 1, 1);
+  updateTarget();
+}
+
+export let target: any = null;
+/** The action button's label: pick up what's at your feet, shake a berry bush, eat, or swing what you hold. */
+export function updateTarget() {
+  target = null;
+  const act = $('#act'), k = game.touchMode ? 'Tap: ' : 'E: ', me = game.me!;
+  const show = (t: string) => { act.textContent = k + t; act.classList.remove('hide'); };
+  if (nearDrop()) { show('pick up'); return; }
+  let best: any = null, bd = 1.2;
+  for (const t of game.trees) { const d = Math.hypot(t.x - me.pos.x, t.z - me.pos.z) - t.r; if (d < bd) { bd = d; best = t; } }
+  target = best;
+  if (best && !(game.P.eq && game.P.eq !== 'fruit')) { show('shake bush'); return; }
+  if (game.P.eq === 'fruit') { show('eat berries'); return; }
+  act.classList.add('hide');
+}
+$('#act').addEventListener('click', () => doAction());
+
+export function shakeTree(t: any) { t.shake = .6; }
+export function doAction() {
+  if (game.mode !== 'play' || !game.me || game.paused) return;
+  if (swordAction(false)) return; /* a weapon out: the action button swings it */
+  { const dp = nearDrop(); if (dp) { pickUp(dp); return; } }
+  if (game.P.eq === 'fruit' && !target) { eatFruit(); return; }
+  if (game.me.c.act) return;
+  const t = target; stopEmote();
+  startAct(game.me.c, 'whack', () => { if (t) hitTree(t); });
+}
+/** A whack, a sword or an arrow landing on a berry bush: it shakes, and ripe berries fall. */
+export function hitTree(t: any) { shakeTree(t); knockFruit(t); }
