@@ -87,7 +87,7 @@ const BOWD: Pose=[-1.6,1.0,.25,-1.75,0,-.25,-.02,-.05,0,.35,-.3,.3];/* drawn: bo
 type Key=[number,Pose|null,string?,number?];
 export interface SwordMove{d:number;hit:number;k:Key[];trail?:[number,number]}
 /* enemy swings: a wind-up, a short trembling hold that tells you it's coming, then the same snap as yours. Combo swings skip the hold. */
-const ENEMY=(W: Pose,S: Pose,Sb: Pose,wu: number,hold: number): SwordMove=>{const h=wu+hold+.035;return{d:h+.3,hit:h,k:[[0,null],[wu,W,'sm'],[wu+hold,W,'lin',hold?1:0],[h,S,'snap'],[h+.13,Sb,'lin'],[h+.3,G,'sm']],trail:[h-.04,h+.08]}};
+const ENEMY=(W: Pose,S: Pose,Sb: Pose,wu: number,hold: number,end: Pose=G): SwordMove=>{const h=wu+hold+.035;return{d:h+.3,hit:h,k:[[0,null],[wu,W,'sm'],[wu+hold,W,'lin',hold?1:0],[h,S,'snap'],[h+.13,Sb,'lin'],[h+.3,end,'sm']],trail:[h-.04,h+.08]}};
 export const SW: Record<string,SwordMove>={
  sw1:{d:.3,hit:.065,k:[[0,null],[.03,W1,'sm'],[.065,S1,'snap'],[.17,S1b,'lin'],[.3,G,'sm']],trail:[.03,.12]},
  sw2:{d:.3,hit:.065,k:[[0,null],[.03,W2,'sm'],[.065,S2,'snap'],[.17,S2b,'lin'],[.3,G,'sm']],trail:[.03,.12]},
@@ -101,6 +101,9 @@ export const SW: Record<string,SwordMove>={
  dw1:{d:.24,hit:.055,k:[[0,null],[.025,DW1,'sm'],[.055,DS1,'snap'],[.14,DS1b,'lin'],[.24,DG,'sm']],trail:[.025,.1]},
  dw2:{d:.24,hit:.055,k:[[0,null],[.025,DW2,'sm'],[.055,DS2,'snap'],[.14,DS2b,'lin'],[.24,DG,'sm']],trail:[.025,.1]},
  dw3:{d:.34,hit:.075,k:[[0,null],[.04,DW3,'sm'],[.075,DS3,'snap'],[.2,DS3b,'lin'],[.34,DG,'sm']],trail:[.04,.13]}};
+/* forest walk (hamilton): strangers with a pair of blades (quicker wind-ups) and with daggers (everything a quarter quicker) */
+SW.edw1=ENEMY(DW1,DS1,DS1b,.14,.06,DG);SW.edw2=ENEMY(DW2,DS2,DS2b,.14,.06,DG);SW.edc1=ENEMY(DW1,DS1,DS1b,.07,0,DG);SW.edc2=ENEMY(DW2,DS2,DS2b,.07,0,DG);
+for(const n of['sw1','sw2','c1','c2']){const m=SW['e'+n],k=.75;SW['edg'+n]={d:m.d*k,hit:m.hit*k,k:m.k.map(q=>[q[0]*k,q[1],q[2],q[3]] as Key),trail:m.trail&&[m.trail[0]*k,m.trail[1]*k]}}
 /* the dagger: the sword's three swings, a fifth quicker */
 for(const n of[1,2,3]){const m=SW['sw'+n],k=.8;SW['dg'+n]={d:m.d*k,hit:m.hit*k,k:m.k.map(q=>[q[0]*k,q[1],q[2],q[3]] as Key),trail:m.trail&&[m.trail[0]*k,m.trail[1]*k]}}
 /* the pose of a drawn bow (u from 0, at the ready, to 1, fully drawn) */

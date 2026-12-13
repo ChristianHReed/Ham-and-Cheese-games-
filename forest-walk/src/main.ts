@@ -59,7 +59,7 @@ import { forest } from './th/world/forest';
 import { makeMe, updateMe, moveFrame } from './th/entities/player';
 import { toSpawn } from './th/world/grid';
 import { animChar } from './th/entities/character';
-import { combatTick, timeScale, foes } from './th/entities/combat';
+import { combatTick, timeScale, foes, TUNE } from './th/entities/combat';
 import { V, updateParts, critTick, floats } from './th/entities/critters';
 import { updateDrops } from './th/ui/inventory';
 import { renderPassport } from './th/ui/passport';
@@ -257,4 +257,4 @@ requestAnimationFrame((t) => { clock.last = t; requestAnimationFrame(frame); });
 document.body.classList.add('ready');
 
 // test hooks: let automated checks drive the game
-(window as any).__forest = { THREE, forestTrees: data.trees, forestSolids: data.solids, game, camCtl, atmosphere, perf, step, renderer, scene, camera, foes, setTime: (t: number) => { atmosphere.t = t; } };
+(window as any).__forest = { THREE, forestTrees: data.trees, forestSolids: data.solids, game, camCtl, atmosphere, perf, step, renderer, scene, camera, foes, TUNE, setTime: (t: number) => { atmosphere.t = t; } };

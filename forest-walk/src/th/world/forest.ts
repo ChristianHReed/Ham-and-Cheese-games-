@@ -50,3 +50,16 @@ export function blocks(c: any, x: number, z: number, feet: number): boolean {
   const t = solidTop(c, c.x + dx * k, c.z + dz * k);
   return feet < t - STEP;
 }
+
+/** Is the straight line between a and b hidden by a trunk, a rock or a log, or is b tucked in a bush? (forest walk, hamilton) */
+export function sightBlocked(ax: number, az: number, bx: number, bz: number): boolean {
+  if (forest.camSolids && forest.camSolids.near(bx, bz, 0)) return true;
+  const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+  if (!forest.solids || L < 2) return false;
+  for (let s = 1; s < L - 0.6; s += 0.5) {
+    const x = ax + dx * s / L, z = az + dz * s / L;
+    if (forest.solids.near(x, z, 0)) return true;
+    if (forest.camSolids && forest.camSolids.near(x, z, -0.2)) return true;
+  }
+  return false;
+}
