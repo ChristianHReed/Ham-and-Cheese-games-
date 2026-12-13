@@ -104,7 +104,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
  const dk=(c: string | number | THREE.Color | undefined)=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
- const knees: THREE.Group[]=[],feet: THREE.Group[]=[];/* forest walk (hamilton): each leg is a thigh and a shin with a knee between, so it can really bend */
+ const knees: THREE.Group[]=[],feet: THREE.Group[]=[],elbows: THREE.Group[]=[];/* forest walk (hamilton): each leg is a thigh and a shin with a knee between, so it can really bend */
  const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.087,.092,.17,12),bot);l.position.y=-.085;p.add(l);
   const kn=new THREE.Group();kn.position.y=-.17;p.add(kn);knees.push(kn);const kc=mesh(new THREE.SphereGeometry(.087,12,8),bot);kn.add(kc);/* the knee: rounds off the bend */
   const sh=mesh(new THREE.CylinderGeometry(.085,.087,.17,12),bot);sh.position.y=-.085;kn.add(sh);
@@ -147,10 +147,13 @@ export function buildChar(a: any,name?: string | undefined): any{
   const ps=mesh(new THREE.BoxGeometry(.06,.03,.012),Wsh,false);ps.position.set(.13,.67,zs(.13,.67)+.006);ps.rotation.set(0,.55,.15);lower.add(ps)}
  const grip: any[]=[];
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);p.rotation.order='YXZ';/* turn last, so a sword arm can sweep around the shoulder */const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
-  const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),bu?top:skin);arm.position.y=-.16;t.add(arm);
+  /* forest walk (hamilton): an upper arm and a forearm with an elbow between, so arms can bend */
+  const arm=mesh(new THREE.CylinderGeometry(.052,.051,.16,10),bu?top:skin);arm.position.y=-.08;t.add(arm);
+  const el=new THREE.Group();el.position.y=-.16;t.add(el);elbows.push(el);el.add(mesh(new THREE.SphereGeometry(.051,10,8),bu?top:skin));
+  const fa=mesh(new THREE.CylinderGeometry(.051,.05,.15,10),bu?top:skin);fa.position.y=-.075;el.add(fa);
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
-  if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
-  const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
+  if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.13;el.add(cf)}
+  const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.2;el.add(hand);lower.add(p);return p});
  if(a.pack){/* starter backpack, brown; the big one is purple and roomier */const big=a.pack==='big',bc=tm(big?'#6b4a8a':'#9a6338'),bd=tm(big?'#4a3466':'#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,big?-.28:-.25);if(big)pk.scale.set(1.2,1.25,1.35);lower.add(pk);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
@@ -166,7 +169,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- return{g,rig,lower,legs,knees,feet,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,knees,feet,elbows,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -247,17 +250,17 @@ export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stri
  idleOff(c);
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
  if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
- const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
+ const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,cr=c.crouch||0,run=clamp((sp-2.4)/2.8,0,1)*(1-cr);
  if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
  if(c.hipY==null){/* leg length in world units, measured once from the hip pivot to the lowest piece of the leg */c.hipY=c.legs[0].position.y;c.g.updateMatrixWorld(true);const l=c.legs[0],lo=l.children.reduce((a: any,m: any)=>m.position.y<a.position.y?m:a),P1=new THREE.Vector3(),P2=new THREE.Vector3();l.getWorldPosition(P1);lo.getWorldPosition(P2);c.footL=P1.distanceTo(P2)}const L=c.footL,Aw=.6;
- const D=lerp(.62,.42,run),A=lerp(Aw,.95,run),cyc=lerp(2*L*Math.sin(Aw)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
+ const Ac=Aw*(1-.45*cr)/* a crouch takes shorter, softer steps */,D=lerp(.62,.42,run),A=lerp(Ac,.95,run),cyc=lerp(2*L*Math.sin(Ac)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
  if(moving)c.walk+=Math.max(d/cyc*Math.PI*2,dt*5*speed);
  {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
  const u0=(c.walk/(Math.PI*2))%1,f=Math.min(1,dt*50),lift=lerp(.06,.12,run);let drop=0;
  for(let i=0;i<2;i++){const u=(u0+i*.5)%1;let an,up=0;/* stance: the foot slides back at a steady rate under the moving body; swing: it lifts and swings forward */
   if(u<D){an=lerp(-A,A,u/D)}else{const t=(u-D)/(1-D);an=lerp(A,-A,t*t*(3-2*t));up=Math.sin(t*Math.PI)*lift}
-  const lg=c.legs[i];lg.rotation.x=lerp(lg.rotation.x,an*w,f);lg.position.y=c.hipY+up*w}
+  const lg=c.legs[i];lg.rotation.x=lerp(lg.rotation.x,an*w,f);lg.position.y=c.hipY+up*w*(1-cr);(c.legAn||(c.legAn=[0,0]))[i]=an*w;(c.legSw||(c.legSw=[0,0]))[i]=up/lift*w}
  const co=Math.cos(c.walk),cu=Math.cos(u0*Math.PI*2),arm=lerp(.45,.95,run)*w;
  c.arms[0].rotation.x=lerp(c.arms[0].rotation.x,cu*arm,f);c.arms[1].rotation.x=lerp(c.arms[1].rotation.x,-cu*arm,f);
  drop=L*(1-Math.cos(A*w))*lerp(1,.4,run)*(.5+.5*Math.cos(u0*Math.PI*4));/* a smooth dip twice per stride, lowest when the feet are spread */const fl=run*.05*w*Math.max(0,-Math.cos(u0*Math.PI*4)),by=-drop+fl+w*.015;/* hips dip as the feet spread and rise as they pass, so the planted foot stays on the ground */
@@ -310,10 +313,11 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}
  c.exprWant=c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
+ let kT0=0,kT1=0,eT=-1;/* knee and elbow bends this frame (-1: elbows follow the default) */
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
-  if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
+  if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;kT0=kT1=2.3*w;eT=1.5*w;/* a tight tuck through the flip */A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
-  else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
+  else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;kT0=(.9+Math.max(0,-k)*.9)*w;kT1=(.9+Math.max(0,k)*.9)*w;eT=.9*w;/* knees tuck up on the jump */A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
  const a=c.act;
  if(a){a.t=a.fz!=null?a.fz:a.t+dt;const t=a.t,sg=(t0: number,t1: number)=>clamp((t-t0)/(t1-t0),0,1);let trail=false;
   if(a.k==='whack'){A0.rotation.x=t<.13?lerp(-.3,-2.8,sm(sg(0,.13))):t<.22?lerp(-2.8,-.5,sg(.13,.22)**2):lerp(-.5,0,sg(.22,.4));ry=t<.13?-.2*sm(sg(0,.13)):t<.22?lerp(-.2,.25,sg(.13,.22)):lerp(.25,0,sg(.22,.4));A0.rotation.z=-.15}
@@ -359,16 +363,18 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
  if(c.held)c.held.visible=!c.swIn&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
- {const w=(c.crouch||0)*(c.air<0&&!c.emote&&!c.sit&&!(c.swimW>.3)?1:0),K=c.knees,F=c.feet;/* a sneaking crouch (forest walk, hamilton): knees bend, hips sink, feet stay flat, the body leans in and the hands come up */
-  if(w>.01){const A=1.05*w,lean=.22*w,sw0=L0.rotation.x*.55,sw1=L1.rotation.x*.55;/* a shorter stride while crouched */
+ {const w=(c.crouch||0)*(c.air<0&&!c.emote&&!c.sit&&!(c.swimW>.3)?1:0),K=c.knees,F=c.feet,E=c.elbows,gw=c.gw||0;/* knees, elbows and a sneaking crouch (forest walk, hamilton) */
+  if(w>.01){const A=1.05*w,lean=.2*w,an=c.legAn||[0,0],swg=c.legSw||[0,0];/* knees bend, hips sink, feet stay flat; each step is the walk's own swing, shortened, with the knee lifting the foot through */
    py-=.34*(1-Math.cos(A))*h;rx+=lean;
-   L0.rotation.x=-A-lean+sw0;L1.rotation.x=-A-lean+sw1;L0.rotation.z=lerp(L0.rotation.z,-.12,w);L1.rotation.z=lerp(L1.rotation.z,.12,w);
-   if(K){K[0].rotation.x=2*A+Math.max(0,-sw0)*.8;K[1].rotation.x=2*A+Math.max(0,-sw1)*.8}
-   if(!c.act&&!c.swIn&&c.heldK!=='bow'){A0.rotation.x=lerp(A0.rotation.x,-.75,w);A1.rotation.x=lerp(A1.rotation.x,-.75,w);A0.rotation.z=lerp(A0.rotation.z,-.3,w);A1.rotation.z=lerp(A1.rotation.z,.3,w)}
-   c.head.rotation.x=lerp(c.head.rotation.x||0,-.2,w)}
+   L0.rotation.x=-A-lean+an[0];L1.rotation.x=-A-lean+an[1];L0.rotation.z=lerp(L0.rotation.z,-.12,w);L1.rotation.z=lerp(L1.rotation.z,.12,w);
+   kT0=2*A+swg[0]*.7*w;kT1=2*A+swg[1]*.7*w;
+   if(!c.act&&!c.swIn&&c.heldK!=='bow'){const ca=Math.cos((c.walk||0))*.18*gw;A0.rotation.x=lerp(A0.rotation.x,-.55+ca,w);A1.rotation.x=lerp(A1.rotation.x,-.55-ca,w);A0.rotation.z=lerp(A0.rotation.z,-.28,w);A1.rotation.z=lerp(A1.rotation.z,.28,w)}
+   eT=1.25*w;c.head.rotation.x=lerp(c.head.rotation.x||0,-.2,w)}
   else if(c.crouchW){c.head.rotation.x=0}
-  if(K&&w<=.01){K[0].rotation.x=K[1].rotation.x=0}
+  if(K){const kf=Math.min(1,dt*(c.air>=0?14:20));K[0].rotation.x=lerp(K[0].rotation.x,kT0,kf);K[1].rotation.x=lerp(K[1].rotation.x,kT1,kf)}
   if(F&&K)for(let n=0;n<2;n++){const L=n?L1:L0;F[n].rotation.x=-(L.rotation.x+K[n].rotation.x+rx)*Math.min(1,w*1.5)}/* soles flat on the ground */
+  if(E){const busy=c.swIn||c.held||c.act||c.heldK==='bow'||(c.swimW||0)>.3||c.emote,et=busy?0:eT>=0?eT:.2+.25*gw,ef=Math.min(1,dt*12);/* a natural bend; straight while the hands hold something */
+   for(const e of E)e.rotation.x=lerp(e.rotation.x,-et,ef)}
   c.crouchW=w}
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
