@@ -104,9 +104,12 @@ export function buildChar(a: any,name?: string | undefined): any{
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
  const dk=(c: string | number | THREE.Color | undefined)=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
- const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.085,.092,.34,12),bot);l.position.y=-.17;p.add(l);
-  const cuff=mesh(new THREE.CylinderGeometry(.1,.1,.06,12),dk(a.botC));cuff.position.y=-.235;p.add(cuff);
-  const sk=new THREE.Group();sk.position.set(0,-.335,.05);sk.scale.setScalar(1.22);p.add(sk);
+ const knees: THREE.Group[]=[],feet: THREE.Group[]=[];/* forest walk (hamilton): each leg is a thigh and a shin with a knee between, so it can really bend */
+ const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.087,.092,.17,12),bot);l.position.y=-.085;p.add(l);
+  const kn=new THREE.Group();kn.position.y=-.17;p.add(kn);knees.push(kn);const kc=mesh(new THREE.SphereGeometry(.087,12,8),bot);kn.add(kc);/* the knee: rounds off the bend */
+  const sh=mesh(new THREE.CylinderGeometry(.085,.087,.17,12),bot);sh.position.y=-.085;kn.add(sh);
+  const cuff=mesh(new THREE.CylinderGeometry(.1,.1,.06,12),dk(a.botC));cuff.position.y=-.065;kn.add(cuff);
+  const sk=new THREE.Group();sk.position.set(0,-.165,.05);sk.scale.setScalar(1.22);kn.add(sk);feet.push(sk);
   if(wearOf(a,'shoes')==='dress'){/* dress shoes: a slim polished upper on a thin dark sole, small heel, nothing else (simple and clean) */const sc=a.shoeC==='#fbf6ec'?'#3b2a2e':a.shoeC,up=mesh(SPH,tm(sc));up.scale.set(.08,.058,.16);up.position.set(0,-.005,.01);sk.add(up);
    const so=mesh(new THREE.CylinderGeometry(.084,.086,.022,18),tm('#2a1d22'));so.scale.set(1,1,1.85);so.position.set(0,-.045,.015);sk.add(so);const hl=mesh(new THREE.BoxGeometry(.1,.035,.05),tm('#2a1d22'));hl.position.set(0,-.045,-.105);sk.add(hl);
    const tp=mesh(new THREE.TorusGeometry(.055,.012,6,16),dk(sc));tp.rotation.x=Math.PI/2;tp.position.set(0,.04,-.04);sk.add(tp)}else{
@@ -163,7 +166,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- return{g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,knees,feet,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -356,10 +359,17 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
  if(c.held)c.held.visible=!c.swIn&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
- {const w=(c.crouch||0)*(c.air<0&&!c.emote&&!c.sit&&!(c.swimW>.3)?1:0);if(w>.01){/* a sneaking crouch (forest walk, hamilton): hips drop, knees splay out, the body leans in and the hands come up; nothing squashes */
-  py-=.13*h*w;rx+=.32*w;L0.rotation.z=lerp(L0.rotation.z,-.78,w);L1.rotation.z=lerp(L1.rotation.z,.78,w);L0.rotation.x=L0.rotation.x*(1-.45*w)-.38*w;L1.rotation.x=L1.rotation.x*(1-.45*w)-.38*w;
-  if(!c.act&&!c.swIn&&c.heldK!=='bow'){A0.rotation.x=lerp(A0.rotation.x,-.85,w);A1.rotation.x=lerp(A1.rotation.x,-.85,w);A0.rotation.z=lerp(A0.rotation.z,-.35,w);A1.rotation.z=lerp(A1.rotation.z,.35,w)}
-  c.head.rotation.x=lerp(c.head.rotation.x||0,-.25,w)}else if(c.crouchW)c.head.rotation.x=0;c.crouchW=w}
+ {const w=(c.crouch||0)*(c.air<0&&!c.emote&&!c.sit&&!(c.swimW>.3)?1:0),K=c.knees,F=c.feet;/* a sneaking crouch (forest walk, hamilton): knees bend, hips sink, feet stay flat, the body leans in and the hands come up */
+  if(w>.01){const A=1.05*w,lean=.22*w,sw0=L0.rotation.x*.55,sw1=L1.rotation.x*.55;/* a shorter stride while crouched */
+   py-=.34*(1-Math.cos(A))*h;rx+=lean;
+   L0.rotation.x=-A-lean+sw0;L1.rotation.x=-A-lean+sw1;L0.rotation.z=lerp(L0.rotation.z,-.12,w);L1.rotation.z=lerp(L1.rotation.z,.12,w);
+   if(K){K[0].rotation.x=2*A+Math.max(0,-sw0)*.8;K[1].rotation.x=2*A+Math.max(0,-sw1)*.8}
+   if(!c.act&&!c.swIn&&c.heldK!=='bow'){A0.rotation.x=lerp(A0.rotation.x,-.75,w);A1.rotation.x=lerp(A1.rotation.x,-.75,w);A0.rotation.z=lerp(A0.rotation.z,-.3,w);A1.rotation.z=lerp(A1.rotation.z,.3,w)}
+   c.head.rotation.x=lerp(c.head.rotation.x||0,-.2,w)}
+  else if(c.crouchW){c.head.rotation.x=0}
+  if(K&&w<=.01){K[0].rotation.x=K[1].rotation.x=0}
+  if(F&&K)for(let n=0;n<2;n++){const L=n?L1:L0;F[n].rotation.x=-(L.rotation.x+K[n].rotation.x+rx)*Math.min(1,w*1.5)}/* soles flat on the ground */
+  c.crouchW=w}
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 export function itemMesh(k: string){const g=new THREE.Group();
