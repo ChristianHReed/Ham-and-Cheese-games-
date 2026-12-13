@@ -35,7 +35,7 @@ import { INAME } from '../ui/icons';
 /* ---------- tuning (numbers to play with) ---------- */
 export const TUNE={
  dmg:[0,12,12,18],/* your three swings */sneakX:3,/* backstab multiplier */
- foeHP:60,foeDmg:[7,10],foeRun:5.4,foeSprint:7.8,foeWalk:1.3,/* chasing: a run, a sprint after anyone getting away */
+ foeHP:60,foeDmg:[7,10],foeRun:5.4,foeSprint:7.8,foeStamSprint:5/* seconds of flat-out sprint before it's spent */,foeStamRun:12/* seconds of running */,foeWinded:3.5/* seconds it needs to catch its breath */,foeWalk:1.3,/* chasing: a run, a sprint after anyone getting away */
  sight:9,sightCos:.5,/* sees about 60 degrees either side of straight ahead */
  senseStill:1.3,senseWalk:2.2,senseRun:4,/* how close it feels you from any side */
  enMax:100,enCost:20,enRegen:85,enDelay:.25,tiredRegen:45,/* energy */
@@ -56,7 +56,7 @@ const enCost=()=>TUNE.enCost*Math.max(.5,1-TUNE.dexCost*tr('dex')),regenX=()=>1+
 /* how strangers fight: a: one swing, c: a quick combo, d: hop away. They loop through a rhythm, then pick another */
 const RHYTHMS=['a d a a a','c d a','a a d c','d c a','a c','c a d a a'];
 
-export interface Foe{/* forest walk: feet height, mid-hop, how long it's been stuck */fy?:number;hop?:boolean;stuck?:number;c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number};hp:number;st:'idle'|'alert'|'draw'|'fight'|'return'|'dead';
+export interface Foe{/* forest walk: feet height, mid-hop, how long it's been stuck, stamina and time left winded */fy?:number;hop?:boolean;stuck?:number;stam?:number;winded?:number;c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number};hp:number;st:'idle'|'alert'|'draw'|'fight'|'return'|'dead';
  t:number;search?:number;sWho?:string|null;wait:number;tgt:{x:number;z:number}|null;sus:number;q:boolean;cd:number;stun:number;kb:{x:number;z:number};lost:number;side:number;bar:HTMLElement;glint:boolean;fl:number;plan:string[];chain:number;dodge:number;dcd:number;jy:number;vy:number;
  i:number;who:string|null;cols:string[];nx?:number;nz?:number;nyaw?:number;
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number}
@@ -373,7 +373,7 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
  else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],a[3]|0);c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}
  else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(TUNE.xpKill*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=TUNE.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)))}}/* XP only for whoever finished it */
- else if(k==='rs'){f.fy=undefined;f.st='idle';f.block=0;f.hits=[];f.hp=TUNE.foeHP;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
+ else if(k==='rs'){f.fy=undefined;f.stam=1;f.winded=0;f.st='idle';f.block=0;f.hits=[];f.hp=TUNE.foeHP;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
 /** A message about the strangers from another player. */
 export function onFoeMsg(m: any){const host=isHost();
  if(m.e&&!host){const[k,i,a,by]=m.e,f=foes[i|0];if(f)applyEv(String(k),f,Array.isArray(a)?a:[],String(by||''))}
@@ -426,7 +426,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   if(rate){f.sus+=rate*dt;if(f.sus>.35){if(!f.q){f.q=true;pop('?',f.pos.x,f.pos.y+2.15,f.pos.z,'alert',.7)}turn(pa,2.5);f.tgt=null;mx=mz=0;sp=0}}else{f.sus=Math.max(0,f.sus-dt*.35);if(!f.sus)f.q=false}
   if(f.sus>=1)engage(f,p?p.id:null)}
  else{/* the fight */
-  if(!see||d>18||p!.swim){f.lost+=dt;if(f.lost>3){giveUp(f);return}}else f.lost=0;
+  if(!see||d>18||p!.swim){f.lost+=dt;if(f.lost>3){giveUp(f);return}}else if(!((f.winded||0)>0&&d>7))f.lost=0;
   if(f.block<0&&f.stun<=0.05)ev('bg',f);/* guard up */
   if(f.stun>0)f.stun-=dt;
   else if(f.block>0){turn(toMe,12)}/* holding the guard: no swings */
@@ -440,6 +440,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
    if(d>want+.25){/* the chase: aim where you're going, swing in from its own side, sprint when you run */
     const lead=clamp(d/7,.15,.6),lx=p!.pos.x+p!.vx*lead-f.pos.x,lz=p!.pos.z+p!.vz*lead-f.pos.z,la=Math.atan2(lx,lz)+P.flank*clamp((d-2.5)/6,0,1)+Math.sin(game.T*2.3+f.i*2)*.18*clamp(d/5,0,1);
     mx=Math.sin(la);mz=Math.cos(la);sp=(away>2.5||d>6?TUNE.foeSprint:TUNE.foeRun)*P.spd;
+    if((f.winded||0)>0)sp=Math.min(sp,TUNE.foeWalk*1.4);/* out of breath: it can only trudge after you */
     if(f.cd<=0&&!busy&&d>2.4&&d<5.2&&f.jy<=0&&Math.random()<dt*P.agg*2.2){f.dash=.22;f.chain=0;foeSwing(f,'ec1');f.cd=.5+Math.random()*.4}}/* a dashing slash to close the gap */
    else if(d<want-.45){mx=-dx/d;mz=-dz/d;sp=2.6}else{mx=-dz/d*f.side;mz=dx/d*f.side;sp=1.6*P.spd;if(Math.random()<dt*.6)f.side=-f.side}/* circle you between swings */
    if(f.dash>0){f.dash-=dt;mx=dx/d;mz=dz/d;sp=14*P.spd;if(d<1.3)f.dash=0}
@@ -447,6 +448,12 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
     if(step==='d'){dodgeOut(f,-dx/d,-dz/d);f.cd=.25}
     else if(step==='c'){f.chain=1+Math.floor(Math.random()*2);foeSwing(f,'ec1')}
     else{foeSwing(f,Math.random()<.5?'esw1':'esw2');f.cd=.35+Math.random()*.35}}}}
+ {/* stamina (forest walk, hamilton): sprinting wears a stranger out, so a long chase ends and you can get away and hide */
+  if(f.stam===undefined)f.stam=1;
+  if((f.winded||0)>0){f.winded!-=dt;f.cd=Math.max(f.cd,.3);f.dash=0;c.tired=Math.min(1,(c.tired||0)+dt*3);if(fighting(f)&&d>7){f.lost+=dt*2;if(f.lost>3){giveUp(f);return}}/* winded and you're well away: it soon gives up */if(f.winded!<=0){f.winded=0;f.stam=.35}}
+  else{c.tired=Math.max(0,(c.tired||0)-dt*2);
+   f.stam+=sp>=TUNE.foeSprint*.85?-dt/TUNE.foeStamSprint:sp>=TUNE.foeRun*.85?-dt/TUNE.foeStamRun:dt/4;f.stam=Math.min(1,f.stam);
+   if(f.stam<=0&&fighting(f)){f.winded=TUNE.foeWinded;pop('Huff…',f.pos.x,f.pos.y+2.15,f.pos.z,'tired',.9)}}}
  /* move: steering, knock-back, and staying out of each other's way and yours */
  if(sp>0&&(mx||mz)&&f.jy<=0&&f.dash<=0){const w=probe(f,mx,mz);if(w===1)foeHop(f);else if(w===2){[mx,mz]=detour(f,mx,mz)}
   /* still stuck (a corner of trunks): try the other way, or hop */f.stuck=(Math.hypot(f.vel.x,f.vel.z)<sp*.25)?(f.stuck||0)+dt:0;if(f.stuck>.7){f.stuck=0;f.side=-f.side;if(probe(f,mx,mz)===1)foeHop(f)}}

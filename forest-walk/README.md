@@ -113,3 +113,4 @@ Characters use toon materials with ink outlines, patched with the forest's
 shader so cloud shadows and the day/night colour grade fall on them too.
 Trees (including the long cone of a pine) dissolve when they come between the
 higher camera and you.
+- Strangers tire: about 5 s of sprinting (or 12 s of running) leaves them winded for 3.5 s, trudging and panting with no swings. If you're more than 7 m away while they catch their breath, they give up and head home.
