@@ -2,7 +2,7 @@
 import { game } from './state';
 import { equip, toggleBag } from '../ui/inventory';
 import { canRot, rotateBuild, hpDown, hpUp } from '../world/houses';
-import { jump, doAction } from '../entities/player';
+import { jump, doAction, toggleSneak } from '../entities/player';
 import { PRESS, actRelease } from '../entities/combat';
 import { openMine } from '../ui/passport';
 import { cv } from '../render/scene';
@@ -23,7 +23,7 @@ addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(
  if(e.code==='KeyR'&&canRot()){rotateBuild();return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
  if(/^Digit[1-6]$/.test(e.code)){const k=game.P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();if(!e.repeat){PRESS.on=true;PRESS.id='key';doAction()}}/* held: guard, or draw the bow */if(e.code==='Escape')openMine()});
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyC'&&!e.repeat)toggleSneak();if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();if(!e.repeat){PRESS.on=true;PRESS.id='key';doAction()}}/* held: guard, or draw the bow */if(e.code==='Escape')openMine()});
 addEventListener('keyup',e=>{keys[e.code]=false;if((e.code==='KeyE'||e.code==='Enter')&&PRESS.on&&PRESS.id==='key')actRelease()});
 for(const ev of['pointerup','pointercancel'])addEventListener(ev,e=>{if(PRESS.on&&PRESS.id===(e as PointerEvent).pointerId)actRelease()});/* only the finger that pressed action lets it go (not the one on the stick) */
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});

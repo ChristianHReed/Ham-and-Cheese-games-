@@ -18,7 +18,7 @@ import { swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
 import { setHeld } from './character';
 import { addDrop, DROP_LIFE } from '../ui/inventory';
 import { mulberry, hash, clamp, $ } from '../core/util';
-import { resolve, edge, hitTree } from './player';
+import { resolve, edge, hitTree, sneaking, sneak } from './player';
 import { walkable, toSpawn } from '../world/grid';
 import { forest, groundAt, solidTop, blocks, STEP, sightBlocked } from '../world/forest';
 import { isSwim, groundY } from '../world/terrain';
@@ -39,7 +39,7 @@ export const TUNE={
  dmg:[0,12,12,18],/* your three swings */sneakX:3,/* backstab multiplier */
  foeHP:60,foeDmg:[7,10],foeRun:5.4,foeSprint:7.8,foeStamSprint:5/* seconds of flat-out sprint before it's spent */,foeStamRun:12/* seconds of running */,foeWinded:3.5/* seconds it needs to catch its breath */,foeWalk:1.3,dropOdds:.35/* a beaten stranger leaves its weapon behind about one time in three */,dropLife:45/* seconds before it fades */,foeBowRange:[8,14],foeBowDraw:.8,/* chasing: a run, a sprint after anyone getting away */
  sight:9,sightCos:.5,/* sees about 60 degrees either side of straight ahead */
- senseStill:1.3,senseWalk:2.2,senseRun:4,/* how close it feels you from any side */
+ senseStill:1.3,senseWalk:2.2,senseRun:4,senseSneak:.9,sneakSight:.5/* sneaking: seen from half as far, and noticed more slowly */,sneakNotice:.45,sneakLose:4/* sneak off out of sight in a fight and it loses you past this */,/* how close it feels you from any side */
  enMax:100,enCost:20,enRegen:85,enDelay:.25,tiredRegen:45,/* energy */
  dodgeOdds:.35,xpKill:15,orbReach:2.9,respawn:40,
  str:2,/* damage per STR point */accCrit:.03,critMax:.6,critX:1.75,/* ACCURACY: crit chance per point */accDodge:.05,/* and fewer dodges */
@@ -85,9 +85,9 @@ const myId=()=>NET.pid||game.P.id;
 export function isHost(){if(!NET.on)return true;const mine=NET.slot??0;return!game.bots.some((b: any)=>b.net&&b.slot!=null&&b.slot<mine)}
 function send(o: any){if(NET.on)NET.send({t:'foe',...o})}
 /** Everyone the strangers can see: you, and other players on the island who are outdoors and not knocked out. */
-interface Tgt{id:string;pos:THREE.Vector3;speed:number;swim:boolean;vx:number;vz:number;tired?:boolean}
+interface Tgt{id:string;pos:THREE.Vector3;speed:number;swim:boolean;vx:number;vz:number;tired?:boolean;sneak?:boolean;hidden?:boolean}
 const lastP=new Map<string,{x:number;z:number;vx:number;vz:number}>();
-function targets(dt: number): Tgt[]{const out: Tgt[]=[];if(visible())out.push({id:myId(),pos:game.me!.pos,speed:Math.hypot(game.me!.wx||0,game.me!.wz||0),swim:!!game.me!.c.swim,vx:0,vz:0,tired:ME.tired});
+function targets(dt: number): Tgt[]{const out: Tgt[]=[];if(visible())out.push({id:myId(),pos:game.me!.pos,speed:Math.hypot(game.me!.wx||0,game.me!.wz||0),swim:!!game.me!.c.swim,vx:0,vz:0,tired:ME.tired,sneak:sneaking(),hidden:sneak.hidden});
  for(const b of game.bots as any[])if(b.net&&!b.inside&&b.pos&&!(b.c&&b.c.koUntil>performance.now()))out.push({id:b.id,pos:b.pos,speed:Math.hypot(b.vx||0,b.vz||0),swim:!!b.c.swim,vx:0,vz:0,tired:!!b.c.exh});
  for(const t of out){const l=lastP.get(t.id),k=Math.min(1,dt*6);if(l&&dt>0){l.vx+=((t.pos.x-l.x)/dt-l.vx)*k;l.vz+=((t.pos.z-l.z)/dt-l.vz)*k;l.x=t.pos.x;l.z=t.pos.z;t.vx=l.vx;t.vz=l.vz}else lastP.set(t.id,{x:t.pos.x,z:t.pos.z,vx:0,vz:0});t.speed=Math.max(t.speed,Math.hypot(t.vx,t.vz))}return out}/* how fast each is going, and which way */
 /** Slows the whole game for a few frames when a blow lands (hit-stop), which sells the impact. */
@@ -438,13 +438,15 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   else{f.wait-=dt;if(Math.random()<dt*.4)f.side=-f.side;f.yaw+=f.side*dt*.25;/* glancing around */if(f.wait<=0){const a=Math.random()*6.28,r=Math.random()*3.5,x=f.home.x+Math.cos(a)*r,z=f.home.z+Math.sin(a)*r;if(walkable(x,z)&&!isSwim(x,z))f.tgt={x,z};else f.wait=1}}
   /* noticing you: seen if you're in front of it, felt if you're close (closer still if you creep, further if you run) */
   let rate=0;for(const t of ts){const tx=t.pos.x-f.pos.x,tz=t.pos.z-f.pos.z,td=Math.hypot(tx,tz);let r=0;if(td<TUNE.sight&&Math.cos(ang(Math.atan2(tx,tz)-f.yaw))>TUNE.sightCos)r=5-3.8*td/TUNE.sight;
-   const R=t.speed>7?TUNE.senseRun:t.speed>1?TUNE.senseWalk:TUNE.senseStill;if(td<R)r=Math.max(r,1.7);if(r>rate){rate=r;p=t}}/* any player it sees or feels */
+   if(t.sneak){/* sneaking (forest walk, hamilton): seen only close up, noticed slowly, and not at all from inside a bush */const sr=TUNE.sight*TUNE.sneakSight;r=t.hidden||td>sr||sightBlocked(f.pos.x,f.pos.z,t.pos.x,t.pos.z)?0:r*TUNE.sneakNotice;if(td<TUNE.senseSneak)r=Math.max(r,1.2)}
+   else{const R=t.speed>7?TUNE.senseRun:t.speed>1?TUNE.senseWalk:TUNE.senseStill;if(td<R)r=Math.max(r,1.7)}if(r>rate){rate=r;p=t}}/* any player it sees or feels */
   const pa=p?Math.atan2(p.pos.x-f.pos.x,p.pos.z-f.pos.z):0;
   if(rate){f.sus+=rate*dt;if(f.sus>.35){if(!f.q){f.q=true;pop('?',f.pos.x,f.pos.y+2.15,f.pos.z,'alert',.7)}turn(pa,2.5);f.tgt=null;mx=mz=0;sp=0}}else{f.sus=Math.max(0,f.sus-dt*.35);if(!f.sus)f.q=false}
   if(f.sus>=1)engage(f,p?p.id:null)}
  else{/* the fight */
   const hid=(f.winded||0)>0&&see&&sightBlocked(f.pos.x,f.pos.z,p!.pos.x,p!.pos.z);/* out of breath and you ducked behind something */
-  if(!see||d>18||p!.swim){f.lost+=dt;if(f.lost>3){giveUp(f);return}}else if(!((f.winded||0)>0&&(d>7||hid)))f.lost=0;
+  const slip=see&&!!p!.sneak&&d>TUNE.sneakLose&&(p!.hidden||sightBlocked(f.pos.x,f.pos.z,p!.pos.x,p!.pos.z));/* crept off out of sight */
+  if(!see||d>18||p!.swim||slip){f.lost+=dt;if(f.lost>3){giveUp(f);return}}else if(!((f.winded||0)>0&&(d>7||hid)))f.lost=0;
   if(f.block<0&&f.stun<=0.05)ev('bg',f);/* guard up */
   if(f.stun>0)f.stun-=dt;
   else if(f.block>0){turn(toMe,12)}/* holding the guard: no swings */

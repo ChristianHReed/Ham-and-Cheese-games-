@@ -306,6 +306,11 @@ html.short .ph{min-height:calc(var(--gh) - 132px)}
 #load{position:fixed;inset:0;z-index:60;background:#8fe3ff;display:grid;place-items:center;font-weight:800;font-size:22px}
 html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.short .pacts{padding-top:8px;gap:6px}html.short .pacts .btn,html.short #pCustom,html.short #pTraits{min-height:38px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
 @media (prefers-reduced-motion:reduce){.pb,.toast{animation:none}}
+
+/* forest walk (hamilton): sneaking */
+#bSneak{display:none}html.touch #bSneak{display:grid}html.sneaking #bSneak{background:#3a2342}html.sneaking #bSneak svg{stroke:#fff7e8}
+#sneakTag{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);font:800 15px/1 "Baloo 2",system-ui,sans-serif;color:var(--ink);background:var(--cream);border:3px solid var(--ink);border-radius:999px;padding:6px 14px 4px;box-shadow:0 2px 0 var(--ink);pointer-events:none;opacity:0;transition:opacity .25s;z-index:5}
+html.crouched #sneakTag{opacity:.92}#sneakTag::after{content:'Sneaking'}html.hidden-in-bush #sneakTag{background:#3e7a4f;color:#fff7e8}html.hidden-in-bush #sneakTag::after{content:'Hidden'}
 </style>
 <style>/* paper speckle grain on menus (hamilton, 2026-12-06) */
 .grain .card,.grain #hud>*:not(.mecol),.grain #hud .mecol>.pb,.grain #bag button,.grain #tcard{background-image:var(--grain)!important;background-size:160px!important;background-repeat:repeat!important}
@@ -358,7 +363,9 @@ body.ready #c{opacity:1}
 </div>
 <div aria-label="Island time" class="hide" id="clock"><div class="t"><span id="ckT"></span><small id="ckA"></small><span class="wn" id="ckWn"></span></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b><span class="ws" id="ckWs"></span></div></div>
 <button class="btn sun hide" id="act"></button>
+<div id="sneakTag"></div>
 <div class="hide" id="tools">
+<button aria-label="Sneak" class="round" id="bSneak" title="Sneak (C or hold Shift)" type="button"><svg fill="none" stroke="#3a2342" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 32 32"><circle cx="18" cy="7.5" r="3"></circle><path d="M9 25l4-6 5 1 2-7-6 1-4 4"></path><path d="M18 20l4 5"></path></svg></button>
 <button aria-label="Jump" class="round" id="bJump" title="Jump" type="button"><svg fill="none" stroke="#3a2342" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" viewbox="0 0 32 32"><path d="M16 26V9M8.5 15.5 16 8l7.5 7.5"></path></svg></button>
 <button aria-label="Backpack" class="round" id="bBag" title="Backpack"><svg fill="none" stroke="#3a2342" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 32 32"><path d="M12 7V6a4 4 0 0 1 8 0v1"></path><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"></path><path d="M10 19h12v7H10z" fill="#ffc93c"></path><path d="M14 22h4"></path></svg></button>
 </div>

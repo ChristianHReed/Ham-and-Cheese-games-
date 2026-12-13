@@ -45,6 +45,11 @@ export function baseY(o: any, dt: number) {
 }
 
 /** First jump is a kick; jump again in the air for a double jump that flips. */
+/* sneaking (forest walk, hamilton): hold Shift, tap C, or the phone's crouch button. Slower and much harder for strangers to notice, and tucked into a bush you're hidden */
+export const sneak = { on: false, w: 0, hidden: false };
+export function toggleSneak(v?: boolean) { sneak.on = v ?? !sneak.on; document.documentElement.classList.toggle('sneaking', sneak.on); }
+$('#bSneak').addEventListener('pointerdown', (e: Event) => { e.preventDefault(); e.stopPropagation(); toggleSneak(); });
+export const sneaking = () => (sneak.on || !!keys.ShiftLeft || !!keys.ShiftRight) && !!game.me && !(game.me.jy > 0);
 export function jump() {
   if (!game.me || game.mode !== 'play') return;
   if (tooTired()) return;
@@ -52,6 +57,7 @@ export function jump() {
     if (game.me.dbl) return;
     game.me.dbl = true; game.me.vy = 8.2; game.me.c.air = 0; game.me.c.jst = 'flip'; return;
   }
+  if (sneak.on) toggleSneak(false); /* jumping stands you up */
   game.me.vy = 8.5; game.me.jy = .001; game.me.slam = null; game.me.dbl = false; game.me.c.air = 0; game.me.c.jst = 'kick'; stopEmote();
 }
 
@@ -99,7 +105,9 @@ export function updateMe(dt: number) {
   }
   let len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; len = 1; }
-  const sp = 6 * (keys.ShiftLeft || keys.ShiftRight ? 1.5 : 1) * moveScale();
+  const sn = sneaking(); sneak.w = lerp(sneak.w, sn ? 1 : 0, Math.min(1, dt * 10));
+  sneak.hidden = sn && !!forest.camSolids && forest.camSolids.near(me.pos.x, me.pos.z, -0.15); document.documentElement.classList.toggle('hidden-in-bush', sneak.hidden); document.documentElement.classList.toggle('crouched', sn);
+  const sp = 6 * (sn ? .5 : 1) * moveScale();
   { const ka = 1 - Math.exp(-dt * (len > .15 ? 11 : 14)); me.wx = lerp(me.wx || 0, mx * sp, ka); me.wz = lerp(me.wz || 0, mz * sp, ka); }
   let sx = me.wx * dt, sz = me.wz * dt;
   { /* the forest's edge: walking outward slows over the last stretch, so you glide along it */
@@ -143,6 +151,7 @@ export function updateMe(dt: number) {
   me.c.g.position.copy(me.pos); me.c.g.rotation.y = me.yaw;
   animChar(me.c, dt, moving && me.jy === 0, len);
   if (me.land > 0) { me.land -= dt; const k = Math.sin(me.land / .18 * Math.PI) * .05; me.c.g.scale.set(1 + k, 1 - k, 1 + k); } else me.c.g.scale.set(1, 1, 1);
+  if (sneak.w > .01) { const w = sneak.w; me.c.g.scale.y *= 1 - .24 * w; me.c.g.scale.x *= 1 + .05 * w; me.c.g.scale.z *= 1 + .05 * w; me.c.g.rotation.order = 'YXZ'; me.c.g.rotation.x = .16 * w; } else me.c.g.rotation.x = 0; /* a low crouch, leaning in */
   updateTarget();
 }
 

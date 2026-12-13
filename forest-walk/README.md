@@ -15,9 +15,10 @@ phones held upright show a "turn your phone" card.
 
 | | Desktop | Phone (landscape) |
 | --- | --- | --- |
-| Walk | `W A S D` (Shift to run) | Left thumb: a stick appears where you touch |
+| Walk | `W A S D` | Left thumb: a stick appears where you touch |
 | Act, swing, draw the bow | `E` or click | Tap the right side of the screen |
 | Aim the bow | Hold `E` (the camera drops over your shoulder), aim with the arrow keys or the mouse, let go to shoot | Hold on the right side, drag to aim, let go to shoot |
+| Sneak (slower, much harder to notice; in a bush you're hidden) | `C` to toggle, or hold `Shift` | The crouching-figure button |
 | Jump (twice for a flip, high enough to clear a stranger) | `Space` | The arrow button |
 | Air slam (attack in the air with a blade out) | `E` mid-jump | Tap the right side mid-jump |
 | Pockets and backpack | `I`, or `1`-`6` to hold an item, `Q` to put it away | The bag button |
